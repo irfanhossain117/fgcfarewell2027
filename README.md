@@ -1,6 +1,6 @@
 # Feni Govt. College — HSC Batch 2027 Farewell
 
-Next.js 16 (App Router) + **Firebase Firestore** + built-in admin panel. Uses its own Firebase project (separate from the shop's MongoDB).
+Next.js 16 (App Router) + **Firebase Firestore** + built-in admin panel. Firebase Firestore is the only database used by this project.
 
 ## Premium redesign (2026-12-04) — mobile layout copied from Fragré de Riva
 
@@ -24,12 +24,7 @@ looks like a premium boutique site, not a generated template:
   flow and all editable Site Settings text. Only `app/globals.css`,
   `app/layout.tsx` (font), the header/footer/hero markup and the new
   `app/components/BottomNav.tsx` changed.
-- **Build fix found while redesigning:** `lib/mongodb.ts` + `models/` were
-  dead leftovers from an old Mongo version, imported nowhere, and
-  `mongoose` was not in `package.json` — so the original zip failed
-  `npm run build` type-check. Both files were deleted; the live data path
-  is Firebase only (see `.env.example`). `npm run build` now passes
-  (17/17 routes).
+- **Database:** MongoDB/Mongoose leftovers have been removed. The live data path uses Firebase Admin + Firestore only (see `.env.example`).
 White theme, Dark theme and "match device" — visitors pick with the switch in the header; the admin sets the default.
 
 ## 1. Run locally
