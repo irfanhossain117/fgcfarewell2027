@@ -1,5 +1,6 @@
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore, type QuerySnapshot } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import type { CollectionKey } from "@/lib/collections";
 
 /** Firestore collection names (same names the old Firebase version used). */
@@ -12,9 +13,10 @@ export const COLLECTION_NAMES: Record<CollectionKey, string> = {
   photos: "photos",
 };
 export const SETTINGS_DOC = "settings/site";
+/** Small uploaded images that could not go to Firebase Storage are kept here (served by /api/media/[id]). */
+export const MEDIA_COLLECTION = "media";
 
-/** Server-only Firestore handle (Admin SDK → bypasses client rules, never exposed to the browser). */
-export function db() {
+function ensureApp() {
   if (!getApps().length) {
     const projectId = process.env.FIREBASE_PROJECT_ID;
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
@@ -24,7 +26,23 @@ export function db() {
     }
     initializeApp({ credential: cert({ projectId, clientEmail, privateKey }) });
   }
+}
+
+/** Server-only Firestore handle (Admin SDK → bypasses client rules, never exposed to the browser). */
+export function db() {
+  ensureApp();
   return getFirestore();
+}
+
+/** Name of the Firebase Storage bucket (override with FIREBASE_STORAGE_BUCKET if yours is different). */
+export function bucketName() {
+  return process.env.FIREBASE_STORAGE_BUCKET?.trim() || `${process.env.FIREBASE_PROJECT_ID}.firebasestorage.app`;
+}
+
+/** Server-only Firebase Storage bucket (photos / videos uploaded from the admin panel). */
+export function bucket() {
+  ensureApp();
+  return getStorage().bucket(bucketName());
 }
 
 export const col = (key: CollectionKey) => db().collection(COLLECTION_NAMES[key]);

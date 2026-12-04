@@ -25,7 +25,16 @@ looks like a premium boutique site, not a generated template:
   `app/layout.tsx` (font), the header/footer/hero markup and the new
   `app/components/BottomNav.tsx` changed.
 - **Database:** MongoDB/Mongoose leftovers have been removed. The live data path uses Firebase Admin + Firestore only (see `.env.example`).
-White theme, Dark theme and "match device" — visitors pick with the switch in the header; the admin sets the default.
+White theme (default), Dark theme and "match device" — visitors pick with the switch in the header; the admin sets the default.
+
+## Photos, videos & hero background (added 2026-12-04)
+
+- **Gallery upload (Admin → Gallery photos & videos):** drag & drop photos/videos (or whole folders) onto the box, or press *Choose files* / *Choose folder*. Each file becomes a gallery item; add a caption with *Edit*, reorder with ↑ ↓, delete with the bin (the uploaded file is removed too). You can still paste any image link, video file link or **YouTube / Vimeo link** instead of uploading.
+- **Photos** are shrunk in the browser (max 2000 px) and uploaded through the server. **Videos** (MP4 / WebM / MOV, up to 200 MB) go straight from the browser to Firebase Storage.
+- **Logo & hero background** now have upload boxes too: Admin → Site settings → Brand / Home hero. The hero background photo is optional (off by default, plain navy hero); upload one and set its strength (0–100) if you want it.
+- **Firebase Storage:** Console → Build → Storage → *Get started* (new projects may ask for the Blaze plan; the free quota is plenty for a farewell site). Set `FIREBASE_STORAGE_BUCKET` if your bucket name does not end in `.firebasestorage.app`. Paste `storage.rules` into Storage → Rules.
+- **Without Storage:** photos up to ~850 KB (after shrinking — almost every photo) are kept in Firestore and served from `/api/media/<id>`, so photo upload works on the free plan. Videos need Storage — or use a YouTube link.
+- **Video upload fails with “Could not reach Firebase Storage”?** The bucket needs a CORS rule (the app tries to add one itself). Run once: `gsutil cors set cors.json gs://YOUR-BUCKET` with `[{"origin":["*"],"method":["PUT","GET","HEAD"],"responseHeader":["Content-Type"],"maxAgeSeconds":3600}]` saved as `cors.json`.
 
 ## 1. Run locally
 ```bash
@@ -64,10 +73,13 @@ app/components/*        UI parts
 app/globals.css         ALL styling; light/dark colours are the variables at the top
 lib/siteConfig.ts       default text + the list of fields shown in Site settings  ← add a field here to make it editable
 lib/collections.ts      fields of registrations, guests, schedule… (admin forms)
-lib/firebase.ts         Firestore connection + collection names
+lib/firebase.ts         Firestore + Storage connection + collection names
+lib/storage.ts          server side of photo / video uploads
+lib/uploadClient.ts     browser side of uploads (shrinks photos, shows progress)
+app/components/admin/MediaUpload.tsx   the drag & drop box
 firestore.rules         paste into Firebase Rules (deny all client access)
 proxy.ts                protects /admin
-public/crest.png        college logo (replace the file or change Logo URL in settings)
+public/crest.png        college logo (or upload a new one in settings)
 ```
 
 ## 5. Security notes

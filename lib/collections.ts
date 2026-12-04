@@ -1,8 +1,10 @@
+import { isSafeUrl } from "@/lib/media";
+
 /** Describes every admin-editable list (registrations, schedule, guests…). Client + server safe. */
 export type FieldDef = {
   key: string;
   label: string;
-  type?: "text" | "textarea" | "select" | "tel" | "url";
+  type?: "text" | "textarea" | "select" | "tel" | "url" | "media";
   required?: boolean;
   full?: boolean;
   options?: string[];
@@ -81,10 +83,10 @@ export const COLLECTIONS = {
     ],
   },
   photos: {
-    label: "Gallery photos", singular: "photo", primary: "caption", allowAdd: true, orderable: true,
+    label: "Gallery photos & videos", singular: "gallery item", primary: "caption", allowAdd: true, orderable: true,
     secondary: ["url"],
     fields: [
-      { key: "url", label: "Image URL", type: "url", required: true, full: true },
+      { key: "url", label: "Photo or video (upload, or paste a link / YouTube link)", type: "media", required: true, full: true },
       { key: "caption", label: "Caption", full: true },
     ],
   },
@@ -101,8 +103,9 @@ export function cleanInput(key: CollectionKey, body: unknown, requireAll: boolea
   for (const fd of cfg.fields) {
     const v = src[fd.key];
     if (typeof v !== "string") continue;
-    const val = v.trim().slice(0, fd.type === "textarea" ? 2000 : 300);
+    const val = v.trim().slice(0, fd.type === "textarea" ? 2000 : fd.type === "media" ? 600 : 300);
     if (fd.key === "status" && cfg.statuses && val && !cfg.statuses.includes(val)) return { error: "Invalid status." };
+    if (fd.type === "media" && val && !isSafeUrl(val)) return { error: "Enter a link that starts with https:// or upload a file." };
     data[fd.key] = val;
   }
   for (const fd of cfg.fields) {

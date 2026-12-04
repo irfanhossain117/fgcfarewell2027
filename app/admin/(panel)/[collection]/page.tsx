@@ -27,6 +27,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ col
       statuses={cfg.statuses}
       orderable={cfg.orderable}
       exportable={collection === "registrations"}
+      bulkMedia={collection === "photos"}
     />
   );
 }

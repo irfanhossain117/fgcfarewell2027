@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { isAdmin } from "@/lib/auth";
 import { COLLECTIONS, cleanInput, isCollectionKey, type CollectionConfig } from "@/lib/collections";
 import { byOrder, col, db, now, rows, validId } from "@/lib/firebase";
+import { deleteByUrl } from "@/lib/storage";
 
 type Ctx = { params: Promise<{ collection: string; id: string }> };
 const bad = (message: string, status = 400) => NextResponse.json({ ok: false, message }, { status });
@@ -41,7 +42,16 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (!(await isAdmin())) return bad("Unauthorized", 401);
   const { collection, id } = await params;
   if (!isCollectionKey(collection) || !validId(id)) return bad("Not found", 404);
-  await col(collection).doc(id).delete();
+  try {
+    if (collection === "photos") {
+      // Also remove the uploaded file so deleted photos / videos don't keep using storage.
+      const snap = await col(collection).doc(id).get();
+      await deleteByUrl((snap.data() as { url?: string } | undefined)?.url);
+    }
+    await col(collection).doc(id).delete();
+  } catch {
+    return bad("Could not delete. Check the Firebase connection.", 500);
+  }
   revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });
 }

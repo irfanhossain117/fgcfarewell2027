@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, Pencil, Plus, Trash2 } from "lucide-react";
-import FieldInput from "./FieldInput";
+import FieldInput, { Preview } from "./FieldInput";
+import MediaUpload, { type UploadedItem } from "./MediaUpload";
 import StatusPill from "../StatusPill";
 import type { FieldDef } from "@/lib/collections";
 
@@ -16,9 +17,11 @@ type Props = {
   statuses?: string[];
   orderable?: boolean;
   exportable?: boolean;
+  /** Show a drag-and-drop uploader that creates one item per uploaded photo / video (gallery). */
+  bulkMedia?: boolean;
 };
 
-export default function AdminCollection({ collection, title, singular, fields, primary, secondary, statuses, orderable, exportable }: Props) {
+export default function AdminCollection({ collection, title, singular, fields, primary, secondary, statuses, orderable, exportable, bulkMedia }: Props) {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
@@ -63,6 +66,15 @@ export default function AdminCollection({ collection, title, singular, fields, p
     if (ok) setEditing(null);
   }
 
+  // Every uploaded file becomes its own gallery item (caption can be added afterwards with Edit).
+  async function addUploaded(files: UploadedItem[]) {
+    setError("");
+    for (const f of files) {
+      const ok = await call(`/api/admin/${collection}`, "POST", { url: f.url, caption: "" });
+      if (!ok) break;
+    }
+  }
+
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return items.filter((it) => (!statusFilter || it.status === statusFilter) && (!needle || Object.values(it).join(" ").toLowerCase().includes(needle)));
@@ -97,6 +109,8 @@ export default function AdminCollection({ collection, title, singular, fields, p
         </div>
       </div>
 
+      {bulkMedia && <MediaUpload multiple accept="media" onUploaded={addUploaded} />}
+
       <div className="toolbar">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" aria-label="Search" />
         {statuses && (
@@ -118,6 +132,7 @@ export default function AdminCollection({ collection, title, singular, fields, p
             <div key={it.id}>{editor}</div>
           ) : (
             <div className="list-item" key={it.id}>
+              {bulkMedia && it.url && <Preview url={it.url} />}
               <div className="main">
                 <b>{it[primary] || "(untitled)"}</b>
                 <span className="sub">{secondary.map((k) => it[k]).filter(Boolean).join(" · ")}</span>

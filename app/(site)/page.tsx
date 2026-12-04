@@ -31,6 +31,12 @@ export default async function Home() {
   return (
     <>
       <div className="hero">
+        {s.hero.bgImage && (
+          <>
+            <div className="hero-bg" aria-hidden="true" style={{ backgroundImage: `url("${s.hero.bgImage.replace(/["\\\n]/g, "")}")`, opacity: Number(s.hero.bgOpacity) / 100 }} />
+            <div className="hero-shade" aria-hidden="true" />
+          </>
+        )}
         <div className="wrap">
           <div className="hero-grid">
             <div>

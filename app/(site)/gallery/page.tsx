@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SectionHead from "@/app/components/SectionHead";
 import Empty from "@/app/components/Empty";
+import GalleryGrid from "@/app/components/GalleryGrid";
 import { getSettings } from "@/lib/settings";
 import { getPhotos } from "@/lib/data";
 
@@ -14,15 +15,7 @@ export default async function GalleryPage() {
       <div className="wrap">
         <SectionHead p={s.pages.gallery} />
         {photos.length ? (
-          <div className="gal">
-            {photos.map((p) => (
-              <figure key={p.id}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.url} alt={p.caption || "Farewell gallery photo"} loading="lazy" />
-                {p.caption && <figcaption>{p.caption}</figcaption>}
-              </figure>
-            ))}
-          </div>
+          <GalleryGrid items={photos.map((p) => ({ id: p.id, url: p.url, caption: p.caption }))} />
         ) : <Empty title="Gallery coming soon" text={s.pages.gallery.empty} />}
       </div>
     </section>

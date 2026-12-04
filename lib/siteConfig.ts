@@ -24,6 +24,8 @@ export const DEFAULT_SETTINGS = {
     ctaPrimary: "Register Now",
     ctaSecondary: "View Program",
     countdownLabel: "Countdown to Farewell Day",
+    bgImage: "",
+    bgOpacity: "38",
   },
   event: {
     date: "",
@@ -63,7 +65,7 @@ export const DEFAULT_SETTINGS = {
     copyright: "© HSC Batch 2027, Feni Government College — Farewell Organising Committee.",
   },
   theme: {
-    defaultMode: "system",
+    defaultMode: "light",
     showToggle: true,
     navy: "#0a2540",
     accent: "#0b7fb8",
@@ -102,11 +104,14 @@ export function sanitizeSettings(input: unknown): Settings {
   for (const k of ["departments", "payMethods", "performanceTypes"] as const) if (!s.form[k].length) s.form[k] = DEFAULT_SETTINGS.form[k];
   if (!s.nav.links.length) s.nav.links = DEFAULT_SETTINGS.nav.links;
   if (!s.brand.logoUrl) s.brand.logoUrl = DEFAULT_SETTINGS.brand.logoUrl;
+  // Hero background: empty = no photo. Opacity is a number 0–100 kept as text.
+  const op = s.hero.bgOpacity.trim() === "" ? NaN : Number(s.hero.bgOpacity);
+  s.hero.bgOpacity = String(Number.isFinite(op) ? Math.min(100, Math.max(0, Math.round(op))) : DEFAULT_SETTINGS.hero.bgOpacity);
   return s;
 }
 
 /* ---------------- Admin → Site Settings form definition ---------------- */
-export type FieldType = "text" | "textarea" | "date" | "number" | "list" | "color" | "select" | "toggle" | "tel" | "url";
+export type FieldType = "text" | "textarea" | "date" | "number" | "list" | "color" | "select" | "toggle" | "tel" | "url" | "image" | "media";
 export type SettingField = { group: string; path: string; label: string; type: FieldType; hint?: string; options?: string[]; full?: boolean };
 
 const f = (group: string, path: string, label: string, type: FieldType = "text", extra: Partial<SettingField> = {}): SettingField => ({ group, path, label, type, ...extra });
@@ -115,7 +120,7 @@ export const SETTING_FIELDS: SettingField[] = [
   f("Brand", "brand.name", "College / site name"),
   f("Brand", "brand.subtitle", "Header subtitle"),
   f("Brand", "brand.estd", "Established line"),
-  f("Brand", "brand.logoUrl", "Logo URL", "text", { hint: "Default is /crest.png. Replace the file in /public or paste an https:// link.", full: true }),
+  f("Brand", "brand.logoUrl", "Logo", "image", { hint: "Upload a new logo, or paste an https:// link. Default is /crest.png.", full: true }),
   f("Home hero", "hero.badge", "Badge text"),
   f("Home hero", "hero.kicker", "Small line above title"),
   f("Home hero", "hero.title", "Main title", "text", { full: true }),
@@ -125,6 +130,8 @@ export const SETTING_FIELDS: SettingField[] = [
   f("Home hero", "hero.ctaPrimary", "Primary button label"),
   f("Home hero", "hero.ctaSecondary", "Secondary button label"),
   f("Home hero", "hero.countdownLabel", "Countdown title"),
+  f("Home hero", "hero.bgImage", "Hero background photo", "image", { hint: "Upload a photo (the college building works best) or paste a link. Leave empty for the plain navy hero.", full: true }),
+  f("Home hero", "hero.bgOpacity", "Background photo strength (0–100)", "number", { hint: "0 hides the photo, 100 shows it fully. 25–45 keeps the text easy to read." }),
   f("Event & payment", "event.date", "Event date", "date"),
   f("Event & payment", "event.time", "Event time (display)", "text", { hint: "e.g. 9:00 AM – 4:00 PM" }),
   f("Event & payment", "event.countdownTime", "Countdown start (24h, Bangladesh time)", "text", { hint: "e.g. 09:00" }),
