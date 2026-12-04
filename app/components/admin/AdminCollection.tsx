@@ -1,0 +1,145 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Download, Pencil, Plus, Trash2 } from "lucide-react";
+import FieldInput from "./FieldInput";
+import StatusPill from "../StatusPill";
+import type { FieldDef } from "@/lib/collections";
+
+type Item = Record<string, string> & { id: string };
+type Props = {
+  collection: string;
+  title: string;
+  singular: string;
+  fields: FieldDef[];
+  primary: string;
+  secondary: string[];
+  statuses?: string[];
+  orderable?: boolean;
+  exportable?: boolean;
+};
+
+export default function AdminCollection({ collection, title, singular, fields, primary, secondary, statuses, orderable, exportable }: Props) {
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [editing, setEditing] = useState<string | null>(null); // item id or "new"
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await fetch(`/api/admin/${collection}`);
+    if (res.status === 401) return void (window.location.href = "/admin/login");
+    const json = await res.json().catch(() => ({}));
+    setItems(json.items ?? []);
+    setLoading(false);
+  }, [collection]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function call(url: string, method: string, body?: unknown) {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.ok === false) { setError(json.message ?? "Something went wrong."); return false; }
+      await load();
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startEdit(it: Item | null) {
+    setError("");
+    setEditing(it ? it.id : "new");
+    setDraft(it ? Object.fromEntries(fields.map((f) => [f.key, it[f.key] ?? ""])) : Object.fromEntries(fields.map((f) => [f.key, f.key === "status" ? "Pending" : ""])));
+  }
+
+  async function save() {
+    const ok = editing === "new" ? await call(`/api/admin/${collection}`, "POST", draft) : await call(`/api/admin/${collection}/${editing}`, "PATCH", draft);
+    if (ok) setEditing(null);
+  }
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return items.filter((it) => (!statusFilter || it.status === statusFilter) && (!needle || Object.values(it).join(" ").toLowerCase().includes(needle)));
+  }, [items, q, statusFilter]);
+
+  const editor = (
+    <div className="edit-panel">
+      <h3 style={{ margin: "0 0 14px", fontSize: 17 }}>{editing === "new" ? `Add ${singular}` : `Edit ${singular}`}</h3>
+      <div className="fgrid">
+        {fields.map((f) => (
+          <div key={f.key} className={"field" + (f.full ? " full" : "")}>
+            <label htmlFor={`f-${f.key}`}>{f.label}{f.required && <span className="req"> *</span>}</label>
+            <FieldInput id={`f-${f.key}`} type={f.type} options={f.options} required={f.required} value={draft[f.key]} onChange={(v) => setDraft((d) => ({ ...d, [f.key]: String(v) }))} />
+          </div>
+        ))}
+      </div>
+      {error && <div className="form-msg err" style={{ marginTop: 14 }}>{error}</div>}
+      <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+        <button className="btn btn-primary btn-sm" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setEditing(null)}>Cancel</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <div className="admin-head">
+        <div><h1>{title}</h1><span className="count">{items.length} total</span></div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {exportable && <a className="btn btn-ghost btn-sm" href="/api/admin/export"><Download size={15} /> CSV</a>}
+          <button className="btn btn-primary btn-sm" onClick={() => startEdit(null)}><Plus size={15} /> Add {singular}</button>
+        </div>
+      </div>
+
+      <div className="toolbar">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" aria-label="Search" />
+        {statuses && (
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter status">
+            <option value="">All status</option>
+            {statuses.map((s) => <option key={s}>{s}</option>)}
+          </select>
+        )}
+      </div>
+
+      {editing === "new" && editor}
+      {error && editing === null && <div className="form-msg err" style={{ marginBottom: 12 }}>{error}</div>}
+
+      <div className="list-editor">
+        {loading && <div className="card empty">Loading…</div>}
+        {!loading && shown.length === 0 && <div className="card empty"><b>Nothing here yet</b>Use “Add {singular}” to create the first one.</div>}
+        {shown.map((it, idx) =>
+          editing === it.id ? (
+            <div key={it.id}>{editor}</div>
+          ) : (
+            <div className="list-item" key={it.id}>
+              <div className="main">
+                <b>{it[primary] || "(untitled)"}</b>
+                <span className="sub">{secondary.map((k) => it[k]).filter(Boolean).join(" · ")}</span>
+                {it.status && <div style={{ marginTop: 6 }}><StatusPill status={it.status} /></div>}
+              </div>
+              <span className="row-actions">
+                {statuses?.filter((s) => s !== it.status).map((s) => (
+                  <button key={s} className={"mini-btn " + (s === "Confirmed" || s === "Approved" ? "ok" : s === "Rejected" ? "bad" : "")} disabled={busy} onClick={() => call(`/api/admin/${collection}/${it.id}`, "PATCH", { status: s })}>{s}</button>
+                ))}
+                {orderable && !q && (
+                  <>
+                    <button className="mini-btn" aria-label="Move up" disabled={busy || idx === 0} onClick={() => call(`/api/admin/${collection}/${it.id}`, "PATCH", { move: "up" })}><ArrowUp size={14} /></button>
+                    <button className="mini-btn" aria-label="Move down" disabled={busy || idx === shown.length - 1} onClick={() => call(`/api/admin/${collection}/${it.id}`, "PATCH", { move: "down" })}><ArrowDown size={14} /></button>
+                  </>
+                )}
+                <button className="mini-btn" onClick={() => startEdit(it)}><Pencil size={14} /> Edit</button>
+                <button className="mini-btn bad" disabled={busy} onClick={() => confirm(`Delete this ${singular}? This cannot be undone.`) && call(`/api/admin/${collection}/${it.id}`, "DELETE")}><Trash2 size={14} /></button>
+              </span>
+            </div>
+          ),
+        )}
+      </div>
+    </>
+  );
+}
