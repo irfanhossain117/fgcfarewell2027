@@ -6,7 +6,7 @@ import LogoutButton from "./LogoutButton";
 const items = [
   ["/admin", "Overview"], ["/admin/registrations", "Registrations"], ["/admin/performances", "Performances"],
   ["/admin/schedule", "Program schedule"], ["/admin/guests", "Guests"], ["/admin/notices", "Notices"],
-  ["/admin/photos", "Gallery"], ["/admin/settings", "Site settings"],
+  ["/admin/photos", "Gallery"], ["/admin/audit", "Activity log"], ["/admin/settings", "Event settings"],
 ];
 
 export default function AdminNav() {

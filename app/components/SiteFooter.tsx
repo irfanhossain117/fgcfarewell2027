@@ -1,29 +1,72 @@
 import Link from "next/link";
-import { parseNav, type Settings } from "@/lib/siteConfig";
 
-export default function SiteFooter({ s }: { s: Settings }) {
+const departments = ["Science", "Arts / Humanities", "Commerce / Business Studies"];
+
+const quickLinks = [
+  { href: "/program", label: "Program" },
+  { href: "/register", label: "Register" },
+  { href: "/status", label: "Check Status" },
+  { href: "/performance", label: "Performance" },
+  { href: "/attendees", label: "Attendees" },
+  { href: "/gallery", label: "Gallery" },
+];
+
+const FRAGRE_DE_RIVA_URL = "https://www.fragrederiva.shop/";
+
+export default function SiteFooter() {
+  const year = new Date().getFullYear();
+
   return (
-    <footer>
-      <div className="wrap">
-        <div className="foot-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={s.brand.logoUrl} alt="" />
-          <div>
-            <h3 style={{ marginBottom: 4 }}>{s.brand.name}</h3>
-            <span className="gold-rule" aria-hidden="true" />
-            <p style={{ margin: "10px 0 0" }}>{s.footer.about}<br />{s.brand.estd}</p>
+    <footer className="farewell-site-footer">
+      <div className="footer-inner">
+        <div className="footer-top">
+          <div className="footer-college">
+            <Link className="footer-college-brand" href="/" aria-label="Feni Government College home">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/crest.png" alt="Feni Government College crest" />
+              <span className="footer-college-copy">
+                <strong>Feni Government College</strong>
+                <span>HSC Batch 2027 — Farewell Ceremony</span>
+                <span>Established 1922 · Feni, Bangladesh</span>
+              </span>
+            </Link>
           </div>
+
+          <div className="footer-departments">
+            <h2>Departments</h2>
+            <div className="footer-department-list">
+              {departments.map((department) => (
+                <span key={department}>{department}</span>
+              ))}
+            </div>
+          </div>
+
+          <nav className="footer-quick-links" aria-label="Quick links">
+            <h2>Quick links</h2>
+            <div className="footer-quick-link-list">
+              {quickLinks.map((item) => (
+                <Link href={item.href} key={item.href}>
+                  {item.label} <span aria-hidden="true">→</span>
+                </Link>
+              ))}
+            </div>
+          </nav>
         </div>
-        <div>
-          <h3>Departments</h3>
-          <div className="foot-chips">{s.hero.chips.map((c) => <span key={c}>{c}</span>)}</div>
-        </div>
-        <div>
-          <h3>Quick links</h3>
-          <ul>{parseNav(s.nav.links).map((l) => <li key={l.href}><Link href={l.href}>{l.label} →</Link></li>)}</ul>
+
+        <div className="footer-credit">
+          <p>
+            © {year} Feni Government College HSC Batch 2027 Farewell Organising Committee.
+            All Rights Reserved.
+          </p>
+          <p>
+            Website and Design by <strong>Irfan Hossain</strong> (Cofounder of{" "}
+            <a href={FRAGRE_DE_RIVA_URL} target="_blank" rel="noopener noreferrer">
+              Fragré de Riva
+            </a>
+            )
+          </p>
         </div>
       </div>
-      <div className="wrap copyright">{s.footer.copyright}</div>
     </footer>
   );
 }

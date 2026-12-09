@@ -1,7 +1,6 @@
 /**
- * SINGLE SOURCE OF TRUTH for every editable piece of text on the site.
- * - DEFAULT_SETTINGS  → what the site shows before the admin changes anything
- * - SETTING_FIELDS    → what appears in Admin → Site Settings (add a field here and it becomes editable)
+ * Public site content is intentionally static. Only event operations and
+ * registration availability are editable by the organising committee.
  * Safe to import from both server and client code.
  */
 
@@ -66,10 +65,10 @@ export const DEFAULT_SETTINGS = {
   },
   theme: {
     defaultMode: "light",
-    showToggle: true,
-    navy: "#0a2540",
-    accent: "#0b7fb8",
-    accentDark: "#3aa9dc",
+    showToggle: false,
+    navy: "#0F2A44",
+    accent: "#C9A227",
+    accentDark: "#C9A227",
   },
 };
 
@@ -96,75 +95,36 @@ function merge<T>(base: T, input: unknown): T {
   return base;
 }
 
-export function sanitizeSettings(input: unknown): Settings {
-  const s = merge(DEFAULT_SETTINGS, input);
-  const hex = /^#[0-9a-f]{6}$/i;
-  for (const k of ["navy", "accent", "accentDark"] as const) if (!hex.test(s.theme[k])) s.theme[k] = DEFAULT_SETTINGS.theme[k];
-  if (!["system", "light", "dark"].includes(s.theme.defaultMode)) s.theme.defaultMode = "system";
-  for (const k of ["departments", "payMethods", "performanceTypes"] as const) if (!s.form[k].length) s.form[k] = DEFAULT_SETTINGS.form[k];
-  if (!s.nav.links.length) s.nav.links = DEFAULT_SETTINGS.nav.links;
-  if (!s.brand.logoUrl) s.brand.logoUrl = DEFAULT_SETTINGS.brand.logoUrl;
-  // Hero background: empty = no photo. Opacity is a number 0–100 kept as text.
-  const op = s.hero.bgOpacity.trim() === "" ? NaN : Number(s.hero.bgOpacity);
-  s.hero.bgOpacity = String(Number.isFinite(op) ? Math.min(100, Math.max(0, Math.round(op))) : DEFAULT_SETTINGS.hero.bgOpacity);
-  return s;
+export function sanitizeSettings(input: unknown, base: Settings = DEFAULT_SETTINGS): Settings {
+  // Merge against the current operational values, then restore every public
+  // content/design field from defaults so it cannot be changed through the API.
+  const merged = merge(base, input);
+  const clean = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as Settings;
+
+  clean.event = { ...DEFAULT_SETTINGS.event, ...merged.event };
+  clean.form.registrationOpen = merged.form.registrationOpen;
+  clean.form.closedMessage = merged.form.closedMessage;
+  return clean;
 }
 
-/* ---------------- Admin → Site Settings form definition ---------------- */
+/* ---------------- Admin → Event Settings form definition ---------------- */
 export type FieldType = "text" | "textarea" | "date" | "number" | "list" | "color" | "select" | "toggle" | "tel" | "url" | "image" | "media";
 export type SettingField = { group: string; path: string; label: string; type: FieldType; hint?: string; options?: string[]; full?: boolean };
 
 const f = (group: string, path: string, label: string, type: FieldType = "text", extra: Partial<SettingField> = {}): SettingField => ({ group, path, label, type, ...extra });
 
 export const SETTING_FIELDS: SettingField[] = [
-  f("Brand", "brand.name", "College / site name"),
-  f("Brand", "brand.subtitle", "Header subtitle"),
-  f("Brand", "brand.estd", "Established line"),
-  f("Brand", "brand.logoUrl", "Logo", "image", { hint: "Upload a new logo, or paste an https:// link. Default is /crest.png.", full: true }),
-  f("Home hero", "hero.badge", "Badge text"),
-  f("Home hero", "hero.kicker", "Small line above title"),
-  f("Home hero", "hero.title", "Main title", "text", { full: true }),
-  f("Home hero", "hero.bangla", "Bangla tagline", "text", { full: true }),
-  f("Home hero", "hero.lead", "Intro paragraph", "textarea", { full: true }),
-  f("Home hero", "hero.chips", "Department chips", "list", { hint: "One per line." }),
-  f("Home hero", "hero.ctaPrimary", "Primary button label"),
-  f("Home hero", "hero.ctaSecondary", "Secondary button label"),
-  f("Home hero", "hero.countdownLabel", "Countdown title"),
-  f("Home hero", "hero.bgImage", "Hero background photo", "image", { hint: "Upload a photo (the college building works best) or paste a link. Leave empty for the plain navy hero.", full: true }),
-  f("Home hero", "hero.bgOpacity", "Background photo strength (0–100)", "number", { hint: "0 hides the photo, 100 shows it fully. 25–45 keeps the text easy to read." }),
-  f("Event & payment", "event.date", "Event date", "date"),
-  f("Event & payment", "event.time", "Event time (display)", "text", { hint: "e.g. 9:00 AM – 4:00 PM" }),
-  f("Event & payment", "event.countdownTime", "Countdown start (24h, Bangladesh time)", "text", { hint: "e.g. 09:00" }),
-  f("Event & payment", "event.venue", "Venue", "text", { full: true }),
-  f("Event & payment", "event.fee", "Registration fee (৳)", "number"),
-  f("Event & payment", "event.deadline", "Registration deadline", "date", { hint: "Registration closes automatically after this date." }),
-  f("Event & payment", "event.bkash", "bKash number", "tel"),
-  f("Event & payment", "event.nagad", "Nagad number", "tel"),
-  f("Event & payment", "event.help", "Help / contact note", "textarea", { full: true }),
-  f("Registration form", "form.registrationOpen", "Registration open", "toggle"),
-  f("Registration form", "form.closedMessage", "Message when closed", "text", { full: true }),
-  f("Registration form", "form.departments", "Departments", "list", { hint: "One per line. Used in forms, filters and stats." }),
-  f("Registration form", "form.shirtSizes", "T-shirt sizes", "list"),
-  f("Registration form", "form.foods", "Food preferences", "list"),
-  f("Registration form", "form.payMethods", "Payment methods", "list", { hint: "'Cash' needs no Transaction ID; others do." }),
-  f("Registration form", "form.performanceTypes", "Performance types", "list"),
-  f("Navigation", "nav.links", "Menu links", "list", { hint: "One per line as  Label|/path  (e.g. Program|/program).", full: true }),
-  ...Object.keys(DEFAULT_SETTINGS.pages).flatMap((k) => {
-    const g = `Page: ${k}`;
-    return [
-      f(g, `pages.${k}.label`, "Small label"),
-      f(g, `pages.${k}.title`, "Heading"),
-      f(g, `pages.${k}.desc`, "Description", "textarea", { full: true }),
-      ...(k === "event" || k === "register" ? [] : [f(g, `pages.${k}.empty`, "Empty-state message", "text", { full: true })]),
-    ];
-  }),
-  f("Footer", "footer.about", "Footer line"),
-  f("Footer", "footer.copyright", "Copyright line", "text", { full: true }),
-  f("Theme & colours", "theme.defaultMode", "Default theme for new visitors", "select", { options: ["system", "light", "dark"] }),
-  f("Theme & colours", "theme.showToggle", "Show light/dark switch", "toggle"),
-  f("Theme & colours", "theme.navy", "Header / hero / footer colour", "color"),
-  f("Theme & colours", "theme.accent", "Accent colour (light theme)", "color"),
-  f("Theme & colours", "theme.accentDark", "Accent colour (dark theme)", "color"),
+  f("Event details & payment", "event.date", "Event date", "date"),
+  f("Event details & payment", "event.time", "Event time", "text", { hint: "e.g. 9:00 AM – 4:00 PM" }),
+  f("Event details & payment", "event.countdownTime", "Countdown start (Bangladesh time)", "text", { hint: "24-hour format, e.g. 09:00" }),
+  f("Event details & payment", "event.venue", "Venue", "text", { full: true }),
+  f("Event details & payment", "event.fee", "Registration fee (৳)", "number"),
+  f("Event details & payment", "event.deadline", "Registration deadline", "date", { hint: "Registration closes automatically after this date." }),
+  f("Event details & payment", "event.bkash", "bKash payment number", "tel"),
+  f("Event details & payment", "event.nagad", "Nagad payment number", "tel"),
+  f("Event details & payment", "event.help", "Committee contact / help note", "textarea", { full: true }),
+  f("Registration control", "form.registrationOpen", "Accept new registrations", "toggle"),
+  f("Registration control", "form.closedMessage", "Message shown when registration is closed", "textarea", { full: true }),
 ];
 
 /* ---------------- helpers ---------------- */

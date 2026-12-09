@@ -13,7 +13,12 @@ export const getSettings = cache(async (): Promise<Settings> => {
 });
 
 export async function saveSettings(input: unknown): Promise<Settings> {
-  const clean = sanitizeSettings(input);
-  await db().doc(SETTINGS_DOC).set(clean);
+  const ref = db().doc(SETTINGS_DOC);
+  const snap = await ref.get();
+  const current = sanitizeSettings(snap.data());
+  // Only the allowlisted operational fields survive sanitization. Existing
+  // content, branding, colours, navigation and form choices remain static.
+  const clean = sanitizeSettings(input, current);
+  await ref.set(clean);
   return clean;
 }

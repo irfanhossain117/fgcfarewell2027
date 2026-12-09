@@ -3,7 +3,7 @@ import SectionHead from "@/app/components/SectionHead";
 import RegisterForm from "@/app/components/RegisterForm";
 import CopyButton from "@/app/components/CopyButton";
 import { getSettings } from "@/lib/settings";
-import { isRegistrationOpen, money } from "@/lib/siteConfig";
+import { fmtDate, isRegistrationOpen, money } from "@/lib/siteConfig";
 
 export const revalidate = 60;
 export const metadata: Metadata = { title: "Register" };
@@ -24,6 +24,9 @@ export default async function RegisterPage() {
             shirtSizes={s.form.shirtSizes}
             foods={s.form.foods}
             payMethods={s.form.payMethods}
+            eventDate={fmtDate(e.date)}
+            eventTime={e.time}
+            venue={e.venue}
           />
           <div>
             <div className="pay-box" style={{ background: "var(--surface)" }}>

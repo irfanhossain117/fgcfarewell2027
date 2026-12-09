@@ -25,7 +25,7 @@ export type CollectionConfig = {
 export const COLLECTIONS = {
   registrations: {
     label: "Registrations", singular: "registration", primary: "name", allowAdd: true,
-    secondary: ["roll", "dept", "section", "phone", "payMethod", "trx"],
+    secondary: ["roll", "dept", "section", "ticketCode", "phone", "payMethod", "trx"],
     statuses: ["Confirmed", "Pending", "Rejected"],
     fields: [
       { key: "name", label: "Full name", required: true, full: true },
@@ -44,7 +44,7 @@ export const COLLECTIONS = {
   },
   performances: {
     label: "Performances", singular: "performance", primary: "title", allowAdd: true,
-    secondary: ["type", "name", "roll", "dept", "members"],
+    secondary: ["type", "name", "roll", "dept", "ticketCode", "members"],
     statuses: ["Approved", "Pending", "Rejected"],
     fields: [
       { key: "title", label: "Title / description", required: true, full: true },

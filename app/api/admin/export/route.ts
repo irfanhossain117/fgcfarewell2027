@@ -1,7 +1,7 @@
 import { isAdmin } from "@/lib/auth";
 import { byNewest, col, rows } from "@/lib/firebase";
 
-const cols = ["name", "roll", "phone", "dept", "section", "shirt", "food", "payMethod", "sender", "trx", "status", "note", "createdAt"] as const;
+const cols = ["name", "roll", "phone", "dept", "section", "ticketCode", "checkedInAt", "shirt", "food", "payMethod", "sender", "trx", "status", "note", "createdAt"] as const;
 // Prefix risky leading characters so spreadsheets don't execute them as formulas.
 const cell = (v: unknown) => {
   let s = v == null ? "" : String(v);

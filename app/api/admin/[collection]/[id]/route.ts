@@ -3,52 +3,79 @@ import { revalidatePath } from "next/cache";
 import { isAdmin } from "@/lib/auth";
 import { COLLECTIONS, cleanInput, isCollectionKey, type CollectionConfig } from "@/lib/collections";
 import { byOrder, col, db, now, rows, validId } from "@/lib/firebase";
+import { checkInRegistration, deleteRegistration, ensureTicketCode, RegistrationError, updateRegistration } from "@/lib/registration";
 import { deleteByUrl } from "@/lib/storage";
+import { isSameOriginRequest, originDenied } from "@/lib/security";
+import { logAdminAction } from "@/lib/audit";
 
 type Ctx = { params: Promise<{ collection: string; id: string }> };
 const bad = (message: string, status = 400) => NextResponse.json({ ok: false, message }, { status });
 
 export async function PATCH(req: Request, { params }: Ctx) {
+  if (!isSameOriginRequest(req)) return originDenied();
   if (!(await isAdmin())) return bad("Unauthorized", 401);
   const { collection, id } = await params;
   if (!isCollectionKey(collection) || !validId(id)) return bad("Not found", 404);
-  const cfg: CollectionConfig = COLLECTIONS[collection];
+  const config: CollectionConfig = COLLECTIONS[collection];
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+
   try {
-    if (body && (body.move === "up" || body.move === "down") && cfg.orderable) {
-      const list = rows<{ order?: number; createdAt?: string }>(await col(collection).get()).sort(byOrder);
-      const ids = list.map((d) => (d as unknown as { id: string }).id);
-      const i = ids.indexOf(id);
-      const j = body.move === "up" ? i - 1 : i + 1;
-      if (i >= 0 && j >= 0 && j < ids.length) {
-        [ids[i], ids[j]] = [ids[j], ids[i]];
+    if (collection === "registrations" && body?.action === "issue-ticket") {
+      const ticketCode = await ensureTicketCode(id, "admin");
+      revalidatePath("/", "layout");
+      return NextResponse.json({ ok: true, ticketCode });
+    }
+    if (collection === "registrations" && body?.action === "check-in") {
+      await checkInRegistration(id);
+      revalidatePath("/", "layout");
+      return NextResponse.json({ ok: true });
+    }
+
+    if (body && (body.move === "up" || body.move === "down") && config.orderable) {
+      const list = rows<{ id: string; order?: number; createdAt?: string }>(await col(collection).get()).sort(byOrder);
+      const ids = list.map((item) => item.id);
+      const index = ids.indexOf(id);
+      const next = body.move === "up" ? index - 1 : index + 1;
+      if (index >= 0 && next >= 0 && next < ids.length) {
+        [ids[index], ids[next]] = [ids[next], ids[index]];
         const batch = db().batch();
-        ids.forEach((x, order) => batch.update(col(collection).doc(x), { order }));
+        ids.forEach((itemId, order) => batch.update(col(collection).doc(itemId), { order }));
         await batch.commit();
       }
     } else {
       const { data, error } = cleanInput(collection, body, false);
       if (error || !data) return bad(error ?? "Invalid data.");
-      await col(collection).doc(id).update({ ...data, updatedAt: now() });
+      if (collection === "registrations") {
+        await updateRegistration(id, data);
+      } else {
+        await col(collection).doc(id).update({ ...data, updatedAt: now() });
+        await logAdminAction(req, { action: `${collection}.updated`, entity: collection, recordId: id, summary: `Updated ${config.singular}` }).catch(() => {});
+      }
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof RegistrationError) return bad(error.message, error.status);
     return bad("Could not update. The item may have been deleted.", 404);
   }
   revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE(_req: Request, { params }: Ctx) {
+export async function DELETE(req: Request, { params }: Ctx) {
+  if (!isSameOriginRequest(req)) return originDenied();
   if (!(await isAdmin())) return bad("Unauthorized", 401);
   const { collection, id } = await params;
   if (!isCollectionKey(collection) || !validId(id)) return bad("Not found", 404);
   try {
-    if (collection === "photos") {
-      // Also remove the uploaded file so deleted photos / videos don't keep using storage.
-      const snap = await col(collection).doc(id).get();
-      await deleteByUrl((snap.data() as { url?: string } | undefined)?.url);
+    if (collection === "registrations") {
+      await deleteRegistration(id);
+    } else {
+      if (collection === "photos") {
+        const snap = await col(collection).doc(id).get();
+        await deleteByUrl((snap.data() as { url?: string } | undefined)?.url);
+      }
+      await col(collection).doc(id).delete();
+      await logAdminAction(req, { action: `${collection}.deleted`, entity: collection, recordId: id, summary: `Deleted ${COLLECTIONS[collection].singular}` }).catch(() => {});
     }
-    await col(collection).doc(id).delete();
   } catch {
     return bad("Could not delete. Check the Firebase connection.", 500);
   }

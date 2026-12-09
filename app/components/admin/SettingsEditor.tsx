@@ -43,7 +43,7 @@ export default function SettingsEditor({ initial }: { initial: Settings }) {
         </details>
       ))}
       <div className="save-bar">
-        <button className="btn btn-primary" disabled={busy} type="submit">{busy ? "Saving…" : "Save all changes"}</button>
+        <button className="btn btn-primary" disabled={busy} type="submit">{busy ? "Saving…" : "Save event settings"}</button>
         {msg && <span className={"form-msg " + (msg.ok ? "ok" : "err")} style={{ padding: "8px 14px" }}>{msg.text}</span>}
       </div>
     </form>

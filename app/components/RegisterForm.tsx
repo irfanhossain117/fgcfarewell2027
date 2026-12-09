@@ -2,12 +2,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Field, FormMsg, Honeypot, Select, postJson, type Msg } from "./FormBits";
+import FarewellTicket from "./FarewellTicket";
 
-type Props = { open: boolean; closedMessage: string; departments: string[]; shirtSizes: string[]; foods: string[]; payMethods: string[] };
+type Props = {
+  open: boolean; closedMessage: string; departments: string[]; shirtSizes: string[]; foods: string[]; payMethods: string[];
+  eventDate?: string; eventTime?: string; venue?: string;
+};
 
-export default function RegisterForm({ open, closedMessage, departments, shirtSizes, foods, payMethods }: Props) {
+type TicketData = { name: string; roll: string; dept: string; ticketCode: string; status: string };
+
+export default function RegisterForm({ open, closedMessage, departments, shirtSizes, foods, payMethods, eventDate, eventTime, venue }: Props) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
+  const [ticket, setTicket] = useState<TicketData | null>(null);
 
   if (!open) return <div className="form-card"><div className="form-msg err" style={{ display: "block" }}>{closedMessage}</div></div>;
 
@@ -16,22 +23,31 @@ export default function RegisterForm({ open, closedMessage, departments, shirtSi
     const form = e.currentTarget;
     setBusy(true);
     setMsg(null);
-    const { json } = await postJson("/api/register", Object.fromEntries(new FormData(form)));
+    const values = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    const { json } = await postJson("/api/register", values);
     setBusy(false);
-    if (json.ok) {
+    if (json.ok && json.ticketCode) {
       form.reset();
+      setTicket({ name: values.name ?? "", roll: values.roll ?? "", dept: values.dept ?? "", ticketCode: json.ticketCode, status: "Pending" });
       setMsg({
         ok: true,
-        text: <>Registration successful! Your ID is <b>{json.id}</b>. Status: Pending — it becomes Confirmed after payment verification. <Link href="/status">Check your status</Link> with your roll + mobile number.</>,
+        text: <>
+          <b>Registration received.</b> Your payment status is Pending until the committee verifies it.
+          Your unique Farewell ticket is ready below. Save a PDF copy and bring it with your original college ID on farewell day.
+          <br /><Link href="/status">Check your registration status</Link> any time using your roll number and mobile number.
+        </>,
       });
-    } else setMsg({ ok: false, text: json.message ?? "Something went wrong." });
+    } else {
+      setTicket(null);
+      setMsg({ ok: false, text: json.message ?? "Something went wrong. Please try again." });
+    }
   }
 
   return (
     <form className="form-card" onSubmit={onSubmit}>
       <div className="fgrid">
         <Field id="rName" label="Full Name" required full><input id="rName" name="name" required maxLength={120} placeholder="e.g. Md. Rahim Uddin" autoComplete="name" /></Field>
-        <Field id="rRoll" label="College Roll No." required><input id="rRoll" name="roll" required maxLength={30} inputMode="numeric" placeholder="e.g. 120231" /></Field>
+        <Field id="rRoll" label="College Roll No." required><input id="rRoll" name="roll" required maxLength={30} inputMode="text" autoCapitalize="characters" placeholder="e.g. 120231" /></Field>
         <Field id="rPhone" label="Mobile Number" required hint="Use this same number to check your status later."><input id="rPhone" name="phone" required type="tel" inputMode="tel" placeholder="01XXXXXXXXX" autoComplete="tel" /></Field>
         <Field id="rDept" label="Department" required><Select id="rDept" name="dept" required options={departments} placeholder="Select department" /></Field>
         <Field id="rSection" label="Section"><input id="rSection" name="section" maxLength={20} placeholder="e.g. A / B / C" /></Field>
@@ -43,7 +59,8 @@ export default function RegisterForm({ open, closedMessage, departments, shirtSi
       </div>
       <Honeypot />
       <FormMsg msg={msg} />
-      <button className="btn btn-primary" type="submit" disabled={busy} style={{ marginTop: 18, width: "100%" }}>{busy ? "Submitting…" : "Submit Registration"}</button>
+      {ticket && <FarewellTicket {...ticket} eventDate={eventDate} eventTime={eventTime} venue={venue} />}
+      <button className="btn btn-primary" type="submit" disabled={busy} aria-busy={busy} style={{ marginTop: 18, width: "100%" }}>{busy ? "Securing your registration…" : "Submit Registration"}</button>
     </form>
   );
 }

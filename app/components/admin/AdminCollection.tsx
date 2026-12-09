@@ -32,11 +32,20 @@ export default function AdminCollection({ collection, title, singular, fields, p
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/admin/${collection}`);
-    if (res.status === 401) return void (window.location.href = "/admin/login");
-    const json = await res.json().catch(() => ({}));
-    setItems(json.items ?? []);
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/admin/${collection}`, { cache: "no-store" });
+      if (res.status === 401) {
+        window.location.href = "/admin/login";
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.ok === false) throw new Error(json.message ?? "Could not load this section.");
+      setItems(Array.isArray(json.items) ? json.items : []);
+    } catch {
+      setError("Couldn't load the latest records. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   }, [collection]);
 
   useEffect(() => { load(); }, [load]);
@@ -50,6 +59,9 @@ export default function AdminCollection({ collection, title, singular, fields, p
       if (!res.ok || json.ok === false) { setError(json.message ?? "Something went wrong."); return false; }
       await load();
       return true;
+    } catch {
+      setError("Network error. Your changes may not have been saved; refresh the list before trying again.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -110,6 +122,7 @@ export default function AdminCollection({ collection, title, singular, fields, p
       </div>
 
       {bulkMedia && <MediaUpload multiple accept="media" onUploaded={addUploaded} />}
+      {collection === "registrations" && <div className="admin-security-note"><b>Farewell day check-in:</b> search by ticket number, then compare the student's name and roll with their original college ID before checking them in. Each confirmed ticket can be used once.</div>}
 
       <div className="toolbar">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" aria-label="Search" />
@@ -140,8 +153,19 @@ export default function AdminCollection({ collection, title, singular, fields, p
               </div>
               <span className="row-actions">
                 {statuses?.filter((s) => s !== it.status).map((s) => (
-                  <button key={s} className={"mini-btn " + (s === "Confirmed" || s === "Approved" ? "ok" : s === "Rejected" ? "bad" : "")} disabled={busy} onClick={() => call(`/api/admin/${collection}/${it.id}`, "PATCH", { status: s })}>{s}</button>
+                  <button key={s} className={"mini-btn " + (s === "Confirmed" || s === "Approved" ? "ok" : s === "Rejected" ? "bad" : "")} disabled={busy} title={collection === "registrations" && s === "Confirmed" ? "Verify payment and student identity before confirming" : undefined} onClick={() => {
+                    const verified = collection !== "registrations" || s !== "Confirmed"
+                      || window.confirm(`Before confirming ${it[primary]}, verify the payment proof and match the student's name and roll with their original college ID. Continue?`);
+                    if (verified) void call(`/api/admin/${collection}/${it.id}`, "PATCH", { status: s });
+                  }}>{s}</button>
                 ))}
+                {collection === "registrations" && !it.ticketCode && it.status !== "Rejected" && (
+                  <button className="mini-btn" disabled={busy} onClick={() => call(`/api/admin/${collection}/${it.id}`, "PATCH", { action: "issue-ticket" })}>Issue ticket</button>
+                )}
+                {collection === "registrations" && it.ticketCode && it.checkedInAt && <span className="mini-btn ok" aria-label="Ticket already checked in">Checked in</span>}
+                {collection === "registrations" && it.ticketCode && !it.checkedInAt && (
+                  <button className="mini-btn ok" disabled={busy || it.status !== "Confirmed"} title={it.status !== "Confirmed" ? "Confirm payment before check-in" : "Mark this ticket as used"} onClick={() => window.confirm(`Verify the student's original college ID for ${it[primary]} (roll ${it.roll}) before check-in? This ticket can only be used once.`) && call(`/api/admin/${collection}/${it.id}`, "PATCH", { action: "check-in" })}>Check in</button>
+                )}
                 {orderable && !q && (
                   <>
                     <button className="mini-btn" aria-label="Move up" disabled={busy || idx === 0} onClick={() => call(`/api/admin/${collection}/${it.id}`, "PATCH", { move: "up" })}><ArrowUp size={14} /></button>

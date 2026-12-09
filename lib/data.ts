@@ -12,7 +12,7 @@ export type ScheduleItem = { id: string; time: string; title: string; desc?: str
 export type GuestItem = { id: string; name: string; role: string; note?: string };
 export type NoticeItem = { id: string; text: string; date?: string };
 export type PhotoItem = { id: string; url: string; caption?: string };
-export type Attendee = { id: string; name: string; roll: string; dept: string; section?: string; status: string };
+export type Attendee = { id: string; name: string; dept: string; section?: string; status: string };
 export type ApprovedPerf = { id: string; title: string; type: string; name: string; dept: string };
 
 type Sortable = { order?: number; createdAt?: string };
@@ -25,8 +25,8 @@ export const getNotices = () => safe(async () => rows<NoticeItem & Sortable>(awa
 /** Public list: only safe fields (never phone / TrxID). */
 export const getAttendees = () =>
   safe(async () => {
-    const snap = await col("registrations").select("name", "roll", "dept", "section", "status", "createdAt").limit(3000).get();
-    return rows<Attendee & Sortable>(snap).filter((r) => r.status !== "Rejected").sort(byNewest);
+    const snap = await col("registrations").select("name", "dept", "section", "status", "createdAt").limit(3000).get();
+    return rows<Attendee & Sortable>(snap).filter((r) => r.status === "Confirmed").sort(byNewest);
   }, []);
 
 export const getApprovedPerformances = () =>

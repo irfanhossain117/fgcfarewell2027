@@ -19,10 +19,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { theme: t } = await getSettings();
-  // Admin-chosen colours. Dark rule comes second so it wins in dark mode.
+  // Fixed Farewell palette tokens. The admin panel retains its separate dark-mode option.
   const css = `html:root{--navy:${t.navy};--blue:${t.accent}}html[data-theme="dark"]{--blue:${t.accentDark}}`;
   // Runs before first paint → no white/dark flash.
-  const init = `(function(){try{var m=localStorage.getItem('fgc-theme')||${JSON.stringify(t.defaultMode)};var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})();`;
+  const init = `(function(){try{var isAdmin=window.location.pathname.startsWith('/admin');var m=isAdmin?(localStorage.getItem('fgc-theme')||${JSON.stringify(t.defaultMode)}):'light';var d=isAdmin&&(m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches));document.documentElement.dataset.theme=d?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}})();`;
   return (
     <html lang="en" className={`${head.variable} ${body.variable}`} suppressHydrationWarning>
       <head>

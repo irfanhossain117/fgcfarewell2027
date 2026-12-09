@@ -36,7 +36,7 @@ export async function postJson(url: string, data: Record<string, FormDataEntryVa
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const json = await res.json().catch(() => ({}));
-    return { status: res.status, json } as { status: number; json: { ok?: boolean; message?: string; id?: string; item?: Record<string, string> } };
+    return { status: res.status, json } as { status: number; json: { ok?: boolean; message?: string; id?: string; ticketCode?: string; item?: Record<string, string> } };
   } catch {
     return { status: 0, json: { ok: false, message: "Network error. Check your connection and try again." } };
   }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
+import { isSameOriginRequest, originDenied } from "@/lib/security";
 import { IMAGE_TYPES, MAX_FIRESTORE_IMAGE, MAX_SERVER_UPLOAD } from "@/lib/media";
 import { looksLikeImage, saveToFirestore, saveToStorage } from "@/lib/storage";
 
@@ -12,6 +13,7 @@ const bad = (message: string, status = 400) => NextResponse.json({ ok: false, me
  * They go to Firebase Storage; if Storage is not enabled yet they are kept in Firestore instead.
  */
 export async function POST(req: Request) {
+  if (!isSameOriginRequest(req)) return originDenied();
   if (!(await isAdmin())) return bad("Unauthorized", 401);
   let form: FormData;
   try {

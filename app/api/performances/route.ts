@@ -1,32 +1,90 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { col, now } from "@/lib/firebase";
+import { col, db, now } from "@/lib/firebase";
 import { getSettings } from "@/lib/settings";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { cleanString } from "@/lib/validate";
+import { RegistrationError } from "@/lib/registration";
+import { addAuditEvent } from "@/lib/audit";
 
 const fail = (message: string, status = 400) => NextResponse.json({ ok: false, message }, { status });
+const canonicalName = (value: string) => value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
 
 export async function POST(req: Request) {
-  if (!rateLimit("perf:" + clientIp(req), 8, 10 * 60_000)) return fail("Too many attempts. Please wait a few minutes.", 429);
-  let b: Record<string, unknown>;
+  if (!(await rateLimit("perf:" + clientIp(req), 8, 10 * 60_000))) return fail("Too many attempts. Please wait a few minutes.", 429);
+  let body: Record<string, unknown>;
   try {
-    b = await req.json();
+    body = await req.json();
   } catch {
     return fail("Invalid request.");
   }
-  if (b.website) return NextResponse.json({ ok: true });
-  const s = await getSettings();
-  const name = cleanString(b.name, 120), roll = cleanString(b.roll, 30), dept = cleanString(b.dept, 60);
-  const type = cleanString(b.type, 60), title = cleanString(b.title, 200), members = cleanString(b.members, 1000);
-  if (!name || !roll || !dept || !type || !title) return fail("Please fill in all required fields.");
-  if (!s.form.departments.includes(dept) || !s.form.performanceTypes.includes(type)) return fail("Invalid department or type.");
+  if (body.website) return NextResponse.json({ ok: true });
+
+  const settings = await getSettings();
+  const name = cleanString(body.name, 120);
+  const roll = cleanString(body.roll, 30).replace(/\s+/g, "").toUpperCase();
+  const dept = cleanString(body.dept, 60);
+  const type = cleanString(body.type, 60);
+  const title = cleanString(body.title, 200);
+  const members = cleanString(body.members, 1000);
+  const ticketCode = cleanString(body.ticketCode, 40).replace(/\s+/g, "").toUpperCase();
+  if (!name || !roll || !dept || !type || !title || !ticketCode) return fail("Please complete every required field, including your private ticket number.");
+  if (!/^[A-Z0-9/-]{1,24}$/.test(roll)) return fail("Enter a valid college roll number.");
+  if (!/^FGC27-[A-F0-9]{32}$/.test(ticketCode)) return fail("Enter the ticket number shown in your registration receipt.");
+  if (!settings.form.departments.includes(dept) || !settings.form.performanceTypes.includes(type)) return fail("Invalid department or performance type.");
+
   try {
-    const t = now();
-    await col("performances").add({ name, roll, dept, type, title, members, status: "Pending", createdAt: t, updatedAt: t });
+    const ticketRef = db().collection("registration_tickets").doc(ticketCode);
+    const performanceRef = col("performances").doc();
+    await db().runTransaction(async (tx) => {
+      const ticketSnap = await tx.get(ticketRef);
+      if (!ticketSnap.exists) throw new RegistrationError("Ticket not found. Check your ticket number or registration status.", 404, "TICKET_NOT_FOUND");
+      const registrationId = ticketSnap.data()?.registrationId;
+      if (typeof registrationId !== "string") throw new RegistrationError("This ticket could not be verified. Contact the organising committee.", 403, "TICKET_INVALID");
+      const registrationRef = col("registrations").doc(registrationId);
+      const registrationSnap = await tx.get(registrationRef);
+      if (!registrationSnap.exists) throw new RegistrationError("This ticket is no longer linked to an active registration.", 403, "TICKET_INVALID");
+      const registration = registrationSnap.data() as { name: string; roll: string; dept: string; status: string };
+      const previousPerformanceId = ticketSnap.data()?.performanceId;
+      const previousPerformanceRef = typeof previousPerformanceId === "string" ? col("performances").doc(previousPerformanceId) : null;
+      const previousPerformanceSnap = previousPerformanceRef ? await tx.get(previousPerformanceRef) : null;
+
+      if (registration.status !== "Confirmed") throw new RegistrationError("Your registration must be Confirmed before you can submit a performance entry.", 403, "REGISTRATION_NOT_CONFIRMED");
+      if (canonicalName(registration.name) !== canonicalName(name) || registration.roll !== roll || registration.dept !== dept) {
+        throw new RegistrationError("The name, roll and department must match the registration linked to this ticket.", 403, "IDENTITY_MISMATCH");
+      }
+      if (previousPerformanceSnap?.exists && previousPerformanceSnap.data()?.status !== "Rejected") {
+        throw new RegistrationError("A performance entry has already been submitted with this ticket. Contact the cultural team to make changes.", 409, "PERFORMANCE_EXISTS");
+      }
+
+      const timestamp = now();
+      tx.create(performanceRef, {
+        name: registration.name,
+        roll: registration.roll,
+        dept: registration.dept,
+        type,
+        title,
+        members,
+        ticketCode,
+        registrationId,
+        status: "Pending",
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+      tx.update(ticketRef, { performanceId: performanceRef.id, updatedAt: timestamp });
+      addAuditEvent(tx, {
+        actor: "registrant",
+        action: "performance.submitted",
+        entity: "performance",
+        recordId: performanceRef.id,
+        summary: "Confirmed registrant submitted a performance proposal",
+        details: { roll, department: dept, ticketCode, type },
+      });
+    });
     revalidatePath("/performance");
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (error) {
+    if (error instanceof RegistrationError) return fail(error.message, error.status);
     return fail("Server error. Please try again in a moment.", 500);
   }
 }

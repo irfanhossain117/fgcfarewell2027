@@ -1,19 +1,30 @@
-import { createHash, timingSafeEqual } from "crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
 export const COOKIE_NAME = "fgc_admin";
-const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+const MAX_AGE = 60 * 60 * 8; // 8 hours; admins re-authenticate each working day.
+const ISSUER = "fgc-farewell";
+const AUDIENCE = "fgc-admin";
 
 function secret() {
-  const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 16) throw new Error("AUTH_SECRET is missing or too short (min 16 chars).");
-  return new TextEncoder().encode(s);
+  const value = process.env.AUTH_SECRET;
+  if (!value || value.length < 32) throw new Error("AUTH_SECRET must contain at least 32 characters.");
+  return new TextEncoder().encode(value);
+}
+
+export function authConfigured(): boolean {
+  return Boolean(process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.length >= 14
+    && process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32);
 }
 
 export async function verifyToken(token: string): Promise<boolean> {
   try {
-    const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
+    const { payload } = await jwtVerify(token, secret(), {
+      algorithms: ["HS256"],
+      issuer: ISSUER,
+      audience: AUDIENCE,
+    });
     return payload.role === "admin";
   } catch {
     return false;
@@ -22,21 +33,23 @@ export async function verifyToken(token: string): Promise<boolean> {
 
 export function checkPassword(input: string): boolean {
   const expected = process.env.ADMIN_PASSWORD;
-  if (!expected) return false;
-  const h = (v: string) => createHash("sha256").update(v).digest();
-  return timingSafeEqual(h(input), h(expected));
+  if (!expected || expected.length < 14 || input.length > 512) return false;
+  const hash = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(hash(input), hash(expected));
 }
 
 export async function createSession() {
   const token = await new SignJWT({ role: "admin" })
-    .setProtectedHeader({ alg: "HS256" })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuer(ISSUER)
+    .setAudience(AUDIENCE)
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE}s`)
     .sign(secret());
   (await cookies()).set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "strict",
     path: "/",
     maxAge: MAX_AGE,
   });

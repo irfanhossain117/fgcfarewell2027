@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
+import { isSameOriginRequest, originDenied } from "@/lib/security";
 import { finalizeUpload, isUploadPath } from "@/lib/storage";
 
 export const runtime = "nodejs";
@@ -8,6 +9,7 @@ const bad = (message: string, status = 400) => NextResponse.json({ ok: false, me
 
 /** Step 2 of a big upload: check the file that arrived in Storage and return its public link. */
 export async function POST(req: Request) {
+  if (!isSameOriginRequest(req)) return originDenied();
   if (!(await isAdmin())) return bad("Unauthorized", 401);
   const b = (await req.json().catch(() => null)) as { path?: unknown } | null;
   const path = b?.path;

@@ -18,7 +18,7 @@ export default async function PerformancePage() {
           <PerformanceForm departments={s.form.departments} types={s.form.performanceTypes} />
           <div className="card">
             <h3>Approved performances</h3>
-            <p style={{ marginBottom: 14 }}>Entries approved by the cultural team are listed here and added to the program.</p>
+            <p style={{ marginBottom: 14 }}>Only students with a confirmed registration can submit a proposal. Approved entries are listed here and added to the program.</p>
             {approved.length ? approved.map((p) => (
               <div key={p.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
                 <b>{p.title}</b>

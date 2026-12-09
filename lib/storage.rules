@@ -1,0 +1,8 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Uploads and deletes happen on the server (Admin SDK). Public links carry a secret download token,
+    // so browsers can show the files without any rule that allows access.
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

@@ -14,7 +14,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <SiteHeader s={s} />
       <NoticeBand items={notices} />
       <main>{children}</main>
-      <SiteFooter s={s} />
+      <SiteFooter />
       <BottomNav />
     </>
   );

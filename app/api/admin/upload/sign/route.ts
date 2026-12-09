@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/auth";
+import { isSameOriginRequest, originDenied } from "@/lib/security";
 import { bucketName } from "@/lib/firebase";
 import { ensureCors, kindOfType, maxBytes, newPath, signedUploadUrl, storageReady } from "@/lib/storage";
 
@@ -9,6 +10,7 @@ const bad = (message: string, status = 400) => NextResponse.json({ ok: false, me
 
 /** Step 1 of a big (video) upload: hand the browser a short-lived link to upload straight to Firebase Storage. */
 export async function POST(req: Request) {
+  if (!isSameOriginRequest(req)) return originDenied();
   if (!(await isAdmin())) return bad("Unauthorized", 401);
   const b = (await req.json().catch(() => null)) as { name?: unknown; type?: unknown; size?: unknown } | null;
   const name = typeof b?.name === "string" ? b.name : "file";
