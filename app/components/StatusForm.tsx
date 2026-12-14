@@ -3,10 +3,11 @@ import { useState } from "react";
 import StatusPill from "./StatusPill";
 import { Field, postJson } from "./FormBits";
 import FarewellTicket from "./FarewellTicket";
+import PhotoCardMaker from "./PhotoCardMaker";
 
 type Item = Record<string, string>;
 
-export default function StatusForm({ emptyText, eventDate, eventTime, venue }: { emptyText: string; eventDate?: string; eventTime?: string; venue?: string }) {
+export default function StatusForm({ emptyText, eventDate, eventTime, venue, showQr }: { emptyText: string; eventDate?: string; eventTime?: string; venue?: string; showQr?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ item?: Item; error?: string; notFound?: boolean } | null>(null);
 
@@ -50,11 +51,13 @@ export default function StatusForm({ emptyText, eventDate, eventTime, venue }: {
               roll={it.roll}
               dept={it.dept}
               ticketCode={it.ticketCode}
+              showQr={showQr}
               status={it.status}
               eventDate={eventDate}
               eventTime={eventTime}
               venue={venue}
             />
+            {it.status !== "Rejected" && <div style={{ marginTop: 14 }}><PhotoCardMaker name={it.name} dept={it.dept} /></div>}
             {it.checkedIn === "true" && <div className="form-msg ok" style={{ marginTop: 12 }}>This ticket has already been checked in.</div>}
             <p style={{ color: "var(--muted)", fontSize: 14.5, margin: "12px 0 0" }}>{note}</p>
           </>

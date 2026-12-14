@@ -12,7 +12,11 @@ export default function AdminLogin() {
     const password = String(new FormData(e.currentTarget).get("password") ?? "");
     const res = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
     const json = await res.json().catch(() => ({}));
-    if (res.ok && json.ok) window.location.href = "/admin";
+    if (res.ok && json.ok) {
+      const next = new URLSearchParams(window.location.search).get("next") ?? "";
+      // Only ever return to a page inside the admin area.
+      window.location.href = /^\/admin(\/[\w\-./?=&%]*)?$/.test(next) && !next.includes("//") ? next : "/admin";
+    }
     else { setErr(json.message ?? "Login failed."); setBusy(false); }
   }
 

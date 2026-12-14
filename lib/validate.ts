@@ -12,3 +12,12 @@ export function normalizePhone(input: string): string | null {
 export function cleanString(v: unknown, max = 200): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }
+
+/**
+ * Forms send how many milliseconds the page was open (`_t`). Real people need a few seconds to fill
+ * them in; scripts post instantly. A missing value is treated as a script too.
+ */
+export function submittedTooFast(body: Record<string, unknown>, minMs = 2500): boolean {
+  const elapsed = Number(body._t);
+  return !Number.isFinite(elapsed) || elapsed < minMs;
+}

@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import LogoutButton from "./LogoutButton";
 
 const items = [
-  ["/admin", "Overview"], ["/admin/registrations", "Registrations"], ["/admin/performances", "Performances"],
+  ["/admin", "Overview"], ["/admin/registrations", "Registrations"], ["/admin/verify", "Door check-in"], ["/admin/roster", "College list"], ["/admin/performances", "Performances"],
   ["/admin/schedule", "Program schedule"], ["/admin/guests", "Guests"], ["/admin/notices", "Notices"],
-  ["/admin/photos", "Gallery"], ["/admin/audit", "Activity log"], ["/admin/settings", "Event settings"],
+  ["/admin/albums", "Photo albums"], ["/admin/photos", "Gallery uploads"], ["/admin/audit", "Activity log"], ["/admin/settings", "Event settings"],
 ];
 
 export default function AdminNav() {

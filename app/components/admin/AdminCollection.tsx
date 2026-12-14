@@ -149,13 +149,21 @@ export default function AdminCollection({ collection, title, singular, fields, p
               <div className="main">
                 <b>{it[primary] || "(untitled)"}</b>
                 <span className="sub">{secondary.map((k) => it[k]).filter(Boolean).join(" · ")}</span>
-                {it.status && <div style={{ marginTop: 6 }}><StatusPill status={it.status} /></div>}
+                {collection === "registrations" && it.rosterName && it.rosterMatch === "name-mismatch" && <span className="sub">College list name: {it.rosterName}</span>}
+                <div style={{ marginTop: 6, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {it.status && <StatusPill status={it.status} />}
+                  {collection === "registrations" && it.rosterMatch === "verified" && <span className="pill verified">On college list</span>}
+                  {collection === "registrations" && it.rosterMatch === "name-mismatch" && <span className="pill mismatch">Name differs from list</span>}
+                  {collection === "registrations" && it.rosterMatch === "not-listed" && <span className="pill mismatch">Not on college list</span>}
+                </div>
               </div>
               <span className="row-actions">
+                {collection === "registrations" && it.idCardId && <a className="mini-btn" href={`/api/admin/id-card/${it.id}`} target="_blank" rel="noopener">View ID card</a>}
                 {statuses?.filter((s) => s !== it.status).map((s) => (
                   <button key={s} className={"mini-btn " + (s === "Confirmed" || s === "Approved" ? "ok" : s === "Rejected" ? "bad" : "")} disabled={busy} title={collection === "registrations" && s === "Confirmed" ? "Verify payment and student identity before confirming" : undefined} onClick={() => {
+                    const warn = it.rosterMatch === "name-mismatch" || it.rosterMatch === "not-listed" ? " WARNING: this registration does not match the college list." : "";
                     const verified = collection !== "registrations" || s !== "Confirmed"
-                      || window.confirm(`Before confirming ${it[primary]}, verify the payment proof and match the student's name and roll with their original college ID. Continue?`);
+                      || window.confirm(`Before confirming ${it[primary]}, check the payment (sender ${it.sender || "—"}, ID ${it.trx || "—"}) in the bKash / Nagad statement.${warn} Continue?`);
                     if (verified) void call(`/api/admin/${collection}/${it.id}`, "PATCH", { status: s });
                   }}>{s}</button>
                 ))}

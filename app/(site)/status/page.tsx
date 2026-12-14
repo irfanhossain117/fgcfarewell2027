@@ -13,7 +13,7 @@ export default async function StatusPage() {
     <section>
       <div className="wrap">
         <SectionHead p={s.pages.status} />
-        <StatusForm emptyText={s.pages.status.empty} eventDate={fmtDate(s.event.date)} eventTime={s.event.time} venue={s.event.venue} />
+        <StatusForm emptyText={s.pages.status.empty} eventDate={fmtDate(s.event.date)} eventTime={s.event.time} venue={s.event.venue} showQr={s.form.showTicketQr} />
       </div>
     </section>
   );

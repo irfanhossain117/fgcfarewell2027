@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 export type Msg = { ok: boolean; text: ReactNode } | null;
 
@@ -18,9 +18,9 @@ export function Field({ id, label, required, hint, full, children }: { id: strin
   );
 }
 
-export function Select({ id, name, options, placeholder, required }: { id: string; name: string; options: string[]; placeholder: string; required?: boolean }) {
+export function Select({ id, name, options, placeholder, required, onChange }: { id: string; name: string; options: string[]; placeholder: string; required?: boolean; onChange?: (value: string) => void }) {
   return (
-    <select id={id} name={name} required={required} defaultValue="">
+    <select id={id} name={name} required={required} defaultValue="" onChange={onChange ? (e) => onChange(e.target.value) : undefined}>
       <option value="">{placeholder}</option>
       {options.map((o) => <option key={o}>{o}</option>)}
     </select>
@@ -40,4 +40,10 @@ export async function postJson(url: string, data: Record<string, FormDataEntryVa
   } catch {
     return { status: 0, json: { ok: false, message: "Network error. Check your connection and try again." } };
   }
+}
+
+/** Milliseconds since the form appeared; sent as `_t` so the server can reject instant bot posts. */
+export function useFormTimer() {
+  const start = useRef(Date.now());
+  return () => String(Date.now() - start.current);
 }

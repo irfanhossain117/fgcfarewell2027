@@ -1,4 +1,5 @@
 import { isSafeUrl } from "@/lib/media";
+import { driveFolderId, driveFolderUrl } from "@/lib/drive";
 
 /** Describes every admin-editable list (registrations, schedule, guests…). Client + server safe. */
 export type FieldDef = {
@@ -25,13 +26,14 @@ export type CollectionConfig = {
 export const COLLECTIONS = {
   registrations: {
     label: "Registrations", singular: "registration", primary: "name", allowAdd: true,
-    secondary: ["roll", "dept", "section", "ticketCode", "phone", "payMethod", "trx"],
+    secondary: ["roll", "dept", "gender", "section", "ticketCode", "phone", "payMethod", "trx"],
     statuses: ["Confirmed", "Pending", "Rejected"],
     fields: [
       { key: "name", label: "Full name", required: true, full: true },
       { key: "roll", label: "Roll", required: true },
       { key: "phone", label: "Mobile", type: "tel", required: true },
       { key: "dept", label: "Department", type: "select", optionsFrom: "form.departments", required: true },
+      { key: "gender", label: "Gender", type: "select", optionsFrom: "form.genders" },
       { key: "section", label: "Section" },
       { key: "shirt", label: "T-shirt", type: "select", optionsFrom: "form.shirtSizes" },
       { key: "food", label: "Food", type: "select", optionsFrom: "form.foods" },
@@ -82,6 +84,15 @@ export const COLLECTIONS = {
       { key: "date", label: "Date label (optional)" },
     ],
   },
+  albums: {
+    label: "Photo albums (Google Drive)", singular: "album", primary: "title", allowAdd: true, orderable: true,
+    secondary: ["folder"],
+    fields: [
+      { key: "title", label: "Album title", required: true, full: true },
+      { key: "folder", label: "Google Drive folder link (share it as \"Anyone with the link can view\")", type: "url", required: true, full: true },
+      { key: "desc", label: "Short description (optional)", full: true },
+    ],
+  },
   photos: {
     label: "Gallery photos & videos", singular: "gallery item", primary: "caption", allowAdd: true, orderable: true,
     secondary: ["url"],
@@ -106,6 +117,12 @@ export function cleanInput(key: CollectionKey, body: unknown, requireAll: boolea
     const val = v.trim().slice(0, fd.type === "textarea" ? 2000 : fd.type === "media" ? 600 : 300);
     if (fd.key === "status" && cfg.statuses && val && !cfg.statuses.includes(val)) return { error: "Invalid status." };
     if (fd.type === "media" && val && !isSafeUrl(val)) return { error: "Enter a link that starts with https:// or upload a file." };
+    if (key === "albums" && fd.key === "folder" && val) {
+      const id = driveFolderId(val);
+      if (!id) return { error: "Paste a Google Drive folder link (it looks like https://drive.google.com/drive/folders/…)." };
+      data[fd.key] = driveFolderUrl(id); // store the clean link only
+      continue;
+    }
     data[fd.key] = val;
   }
   for (const fd of cfg.fields) {

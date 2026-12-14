@@ -31,11 +31,16 @@ export default function SettingsEditor({ initial }: { initial: Settings }) {
       {groups.map((g) => (
         <details key={g} className="form-card set-group" open={!g.startsWith("Page:")}>
           <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: 17 }}>{g}</summary>
+          {g === "Payment numbers" && (
+            <p className="settings-group-note">
+              These numbers appear on the public registration page. Update them here whenever the committee changes its bKash or Nagad account.
+            </p>
+          )}
           <div className="fgrid" style={{ marginTop: 14 }}>
             {SETTING_FIELDS.filter((f) => f.group === g).map((f) => (
               <div key={f.path} className={"field" + (f.full || f.type === "textarea" || f.type === "list" ? " full" : "")}>
                 <label htmlFor={f.path}>{f.label}</label>
-                <FieldInput id={f.path} type={f.type} label={f.label} options={f.options} value={getPath(data, f.path)} onChange={(v) => setData((d) => setPath(d, f.path, v))} />
+                <FieldInput id={f.path} type={f.type} label={f.label} options={f.options} placeholder={f.placeholder} value={getPath(data, f.path)} onChange={(v) => setData((d) => setPath(d, f.path, v))} />
                 {f.hint && <span className="hint">{f.hint}</span>}
               </div>
             ))}
@@ -44,7 +49,7 @@ export default function SettingsEditor({ initial }: { initial: Settings }) {
       ))}
       <div className="save-bar">
         <button className="btn btn-primary" disabled={busy} type="submit">{busy ? "Saving…" : "Save event settings"}</button>
-        {msg && <span className={"form-msg " + (msg.ok ? "ok" : "err")} style={{ padding: "8px 14px" }}>{msg.text}</span>}
+        {msg && <span role="status" aria-live="polite" className={"form-msg " + (msg.ok ? "ok" : "err")} style={{ padding: "8px 14px" }}>{msg.text}</span>}
       </div>
     </form>
   );

@@ -21,6 +21,9 @@ export default async function RegisterPage() {
             open={isRegistrationOpen(s)}
             closedMessage={s.form.closedMessage}
             departments={s.form.departments}
+            sections={s.form.sections}
+            genders={s.form.genders}
+            showQr={s.form.showTicketQr}
             shirtSizes={s.form.shirtSizes}
             foods={s.form.foods}
             payMethods={s.form.payMethods}
@@ -31,11 +34,17 @@ export default async function RegisterPage() {
           <div>
             <div className="pay-box" style={{ background: "var(--surface)" }}>
               <h3>How to pay</h3>
-              <div className="pay-row"><span>Registration fee</span><b>{e.fee ? money(e.fee) : tba}</b></div>
-              <div className="pay-row"><span>bKash (Personal)</span><span><b>{e.bkash || tba}</b> {e.bkash && <CopyButton text={e.bkash} />}</span></div>
-              <div className="pay-row"><span>Nagad (Personal)</span><span><b>{e.nagad || tba}</b> {e.nagad && <CopyButton text={e.nagad} />}</span></div>
-              <div className="pay-row"><span>Cash</span><b>Pay to the committee</b></div>
-              <p style={{ color: "var(--muted)", fontSize: 14, margin: "12px 0 0" }}>Send money to the number above, then submit the form with your Transaction ID. The committee will verify it before confirming your registration.</p>
+              <div className="pay-row"><span>Registration fee</span><b className="pay-amount">{e.fee ? money(e.fee) : tba}</b></div>
+              <div className="pay-row">
+                <span>bKash (Personal)</span>
+                <span className="pay-number"><b>{e.bkash || tba}</b>{e.bkash && <CopyButton text={e.bkash} />}</span>
+              </div>
+              <div className="pay-row">
+                <span>Nagad (Personal)</span>
+                <span className="pay-number"><b>{e.nagad || tba}</b>{e.nagad && <CopyButton text={e.nagad} />}</span>
+              </div>
+              <div className="pay-row"><span>Cash</span><b className="pay-amount">Pay to the committee</b></div>
+              <p className="pay-instruction">Send the registration fee to either number above, then enter the Transaction ID in the form. The committee will verify your payment before confirming your registration. Always double-check the recipient name before sending money.</p>
             </div>
             <div className="card" style={{ marginTop: 16 }}>
               <h3>Need help?</h3>

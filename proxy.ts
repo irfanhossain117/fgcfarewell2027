@@ -10,7 +10,11 @@ export async function proxy(req: NextRequest) {
   if (pathname === "/admin/login") {
     return ok ? NextResponse.redirect(new URL("/admin", req.url)) : NextResponse.next();
   }
-  if (!ok) return NextResponse.redirect(new URL("/admin/login", req.url));
+  if (!ok) {
+    const login = new URL("/admin/login", req.url);
+    login.searchParams.set("next", pathname + req.nextUrl.search);
+    return NextResponse.redirect(login);
+  }
   return NextResponse.next();
 }
 

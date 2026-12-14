@@ -1,7 +1,10 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
+import { newTicketCode } from "@/lib/ticketCodeServer";
 import { col, db, now } from "@/lib/firebase";
 import { normalizePhone } from "@/lib/validate";
 import { addAuditEvent, type AuditActor } from "@/lib/audit";
+import { checkRoster } from "@/lib/roster";
+import { deleteIdCard } from "@/lib/idCard";
 
 type RegistrationData = {
   name: string;
@@ -13,6 +16,7 @@ type RegistrationData = {
   shirt?: string;
   food?: string;
   section?: string;
+  gender?: string;
   sender?: string;
   note?: string;
   status?: string;
@@ -21,6 +25,9 @@ type RegistrationData = {
 type RegistrationDoc = RegistrationData & {
   ticketCode?: string;
   checkedInAt?: string;
+  rosterMatch?: string;
+  rosterName?: string;
+  idCardId?: string;
 };
 
 export class RegistrationError extends Error {
@@ -31,13 +38,14 @@ export class RegistrationError extends Error {
 }
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-const ticketCode = () => `FGC27-${randomBytes(16).toString("hex").toUpperCase()}`;
+const ticketCode = () => newTicketCode();
 const lockCollection = () => db().collection("registration_keys");
 const ticketCollection = () => db().collection("registration_tickets");
 const rollLockId = (roll: string, dept: string) => `roll_${digest(`${roll}\n${dept.toLowerCase()}`)}`;
 const trxLockId = (trx: string) => `trx_${digest(trx.toUpperCase())}`;
 
-function normalizeData(input: RegistrationData): RegistrationData {
+/** `strict` is used for new public registrations only; edits to older records keep the lighter rules. */
+function normalizeData(input: RegistrationData, strict = false): RegistrationData {
   const roll = input.roll.trim().replace(/\s+/g, "").toUpperCase();
   const phone = normalizePhone(input.phone);
   const senderRaw = (input.sender ?? "").trim();
@@ -58,6 +66,12 @@ function normalizeData(input: RegistrationData): RegistrationData {
   if (input.payMethod.toLowerCase() !== "cash" && !trx) {
     throw new RegistrationError("Please enter your Transaction ID, or choose Cash as the payment method.");
   }
+  if (strict && input.payMethod.toLowerCase() !== "cash") {
+    if (!sender) throw new RegistrationError("Please enter the mobile number you paid from, so the committee can match it with your payment.");
+    if (!/^[A-Z0-9]{8,16}$/.test(trx)) {
+      throw new RegistrationError("A bKash or Nagad Transaction ID has 8 to 16 letters and numbers, with no spaces or symbols. Please check it and try again.");
+    }
+  }
   return {
     ...input,
     name: input.name.trim().slice(0, 120),
@@ -69,6 +83,7 @@ function normalizeData(input: RegistrationData): RegistrationData {
     shirt: (input.shirt ?? "").trim().slice(0, 20),
     food: (input.food ?? "").trim().slice(0, 40),
     section: (input.section ?? "").trim().slice(0, 20),
+    gender: (input.gender ?? "").trim().slice(0, 20),
     sender: sender || "",
     note: (input.note ?? "").trim().slice(0, 1000),
     status: input.status && ["Pending", "Confirmed", "Rejected"].includes(input.status) ? input.status : "Pending",
@@ -79,8 +94,22 @@ function normalizeData(input: RegistrationData): RegistrationData {
  * Create a registration, its private admission ticket and uniqueness locks atomically.
  * This also covers the admin's manual registration path, so it cannot bypass the public checks.
  */
-export async function createRegistration(input: RegistrationData, actor: AuditActor = "public"): Promise<{ id: string; ticketCode: string }> {
-  const data = normalizeData(input);
+export async function createRegistration(
+  input: RegistrationData,
+  actor: AuditActor = "public",
+  extra: { idCardId?: string } = {},
+): Promise<{ id: string; ticketCode: string }> {
+  const data = normalizeData(input, actor === "public");
+  // Check the official college list before touching the database. Admins may still add
+  // someone who is not on the list; the record is flagged so it is visible later.
+  const roster = await checkRoster(data.roll, data.dept, data.name);
+  if (actor === "public" && roster.match === "not-listed") {
+    throw new RegistrationError(
+      "This roll number was not found in the college list for the department you selected. Check your roll and department, or contact the organising committee.",
+      403,
+      "NOT_IN_ROSTER",
+    );
+  }
   const registrations = col("registrations");
   const recordRef = registrations.doc();
   const rollRef = lockCollection().doc(rollLockId(data.roll, data.dept));
@@ -130,7 +159,7 @@ export async function createRegistration(input: RegistrationData, actor: AuditAc
         }
 
         const createdAt = now();
-        tx.create(recordRef, { ...data, ticketCode: code, createdAt, updatedAt: createdAt });
+        tx.create(recordRef, { ...data, ticketCode: code, rosterMatch: roster.match, rosterName: roster.officialName ?? "", ...(extra.idCardId ? { idCardId: extra.idCardId } : {}), createdAt, updatedAt: createdAt });
         tx.set(rollRef, { registrationId: recordRef.id, updatedAt: createdAt });
         if (trxRef) tx.set(trxRef, { registrationId: recordRef.id, updatedAt: createdAt });
         tx.create(ticketRef, { registrationId: recordRef.id, createdAt });
@@ -140,7 +169,7 @@ export async function createRegistration(input: RegistrationData, actor: AuditAc
           entity: "registration",
           recordId: recordRef.id,
           summary: "New registration and private ticket issued",
-          details: { roll: data.roll, department: data.dept, ticketCode: code, status: data.status ?? "Pending" },
+          details: { roll: data.roll, department: data.dept, ticketCode: code, status: data.status ?? "Pending", collegeList: roster.match },
         });
       });
       return { id: recordRef.id, ticketCode: code };
@@ -170,6 +199,7 @@ export async function updateRegistration(id: string, patch: Record<string, strin
       shirt: patch.shirt ?? old.shirt ?? "",
       food: patch.food ?? old.food ?? "",
       section: patch.section ?? old.section ?? "",
+      gender: patch.gender ?? old.gender ?? "",
       sender: patch.sender ?? old.sender ?? "",
       note: patch.note ?? old.note ?? "",
       status: patch.status ?? old.status ?? "Pending",
@@ -225,7 +255,12 @@ export async function updateRegistration(id: string, patch: Record<string, strin
     }
 
     const { status, ...fields } = merged;
-    tx.update(recordRef, { ...fields, status: merged.status, updatedAt: timestamp });
+    void status;
+    const identityChanged = old.roll !== merged.roll || old.dept !== merged.dept || old.name !== merged.name;
+    const rosterFields = identityChanged
+      ? await checkRoster(merged.roll, merged.dept, merged.name).then((r) => ({ rosterMatch: r.match, rosterName: r.officialName ?? "" }))
+      : {};
+    tx.update(recordRef, { ...fields, ...rosterFields, status: merged.status, updatedAt: timestamp });
     addAuditEvent(tx, {
       actor: "admin",
       action: "registration.updated",
@@ -318,10 +353,12 @@ export async function checkInRegistration(id: string): Promise<void> {
 /** Remove a registration and release its unique keys and ticket. */
 export async function deleteRegistration(id: string): Promise<void> {
   const recordRef = col("registrations").doc(id);
+  let idCardId: string | undefined;
   await db().runTransaction(async (tx) => {
     const recordSnap = await tx.get(recordRef);
     if (!recordSnap.exists) return;
     const record = recordSnap.data() as RegistrationDoc;
+    idCardId = record.idCardId;
     const rollRef = lockCollection().doc(rollLockId(record.roll, record.dept));
     const trxRef = record.trx ? lockCollection().doc(trxLockId(record.trx)) : null;
     const ticketRef = record.ticketCode ? ticketCollection().doc(record.ticketCode) : null;
@@ -341,4 +378,32 @@ export async function deleteRegistration(id: string): Promise<void> {
       details: { roll: record.roll, department: record.dept, ticketCode: record.ticketCode ?? null },
     });
   });
+  await deleteIdCard(idCardId); // the ID photo goes with the registration
+}
+
+/** Door check: find a registration from the code printed (and QR-encoded) on its ticket. */
+export async function findByTicket(code: string) {
+  const ticket = await ticketCollection().doc(code).get();
+  const id = ticket.data()?.registrationId;
+  if (!ticket.exists || typeof id !== "string") return null;
+  const reg = await col("registrations").doc(id).get();
+  if (!reg.exists) return null;
+  const d = reg.data() as RegistrationDoc;
+  return {
+    id: reg.id,
+    name: d.name,
+    roll: d.roll,
+    dept: d.dept,
+    section: d.section ?? "",
+    gender: d.gender ?? "",
+    shirt: d.shirt ?? "",
+    food: d.food ?? "",
+    payMethod: d.payMethod,
+    status: d.status ?? "Pending",
+    ticketCode: d.ticketCode ?? code,
+    checkedInAt: d.checkedInAt ?? "",
+    rosterMatch: d.rosterMatch ?? "not-checked",
+    rosterName: d.rosterName ?? "",
+    hasIdCard: Boolean(d.idCardId),
+  };
 }

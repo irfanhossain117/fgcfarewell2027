@@ -4,9 +4,8 @@ import { usePathname } from "next/navigation";
 import { BadgeCheck, CalendarDays, Home, Menu, UserPlus } from "lucide-react";
 
 /**
- * Floating bottom nav — copied from Fragré de Riva's mobile navbar:
- * a frosted pill bar, phone only (hidden on desktop by CSS), with the
- * Register action raised in gold in the centre. The Menu button toggles
+ * Docked bottom nav for phones and tablets (hidden on desktop by CSS),
+ * with Register as the brick-red tab in the centre. The Menu button toggles
  * the same dropdown the header hamburger opens (via a window event).
  */
 export default function BottomNav() {

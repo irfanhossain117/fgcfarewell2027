@@ -11,6 +11,7 @@ export const COLLECTION_NAMES: Record<CollectionKey, string> = {
   guests: "guests",
   notices: "notices",
   photos: "photos",
+  albums: "albums",
 };
 export const SETTINGS_DOC = "settings/site";
 /** Small uploaded images that could not go to Firebase Storage are kept here (served by /api/media/[id]). */

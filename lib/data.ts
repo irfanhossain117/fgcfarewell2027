@@ -12,6 +12,7 @@ export type ScheduleItem = { id: string; time: string; title: string; desc?: str
 export type GuestItem = { id: string; name: string; role: string; note?: string };
 export type NoticeItem = { id: string; text: string; date?: string };
 export type PhotoItem = { id: string; url: string; caption?: string };
+export type AlbumItem = { id: string; title: string; desc?: string; folder: string };
 export type Attendee = { id: string; name: string; dept: string; section?: string; status: string };
 export type ApprovedPerf = { id: string; title: string; type: string; name: string; dept: string };
 
@@ -20,6 +21,7 @@ type Sortable = { order?: number; createdAt?: string };
 export const getSchedule = () => safe(async () => rows<ScheduleItem & Sortable>(await col("schedule").get()).sort(byOrder), []);
 export const getGuests = () => safe(async () => rows<GuestItem & Sortable>(await col("guests").get()).sort(byOrder), []);
 export const getPhotos = () => safe(async () => rows<PhotoItem & Sortable>(await col("photos").get()).sort(byOrder), []);
+export const getAlbums = () => safe(async () => rows<AlbumItem & Sortable>(await col("albums").get()).sort(byOrder), []);
 export const getNotices = () => safe(async () => rows<NoticeItem & Sortable>(await col("notices").get()).sort(byNewest).slice(0, 10), []);
 
 /** Public list: only safe fields (never phone / TrxID). */

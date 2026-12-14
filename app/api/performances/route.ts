@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { col, db, now } from "@/lib/firebase";
 import { getSettings } from "@/lib/settings";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
-import { cleanString } from "@/lib/validate";
+import { cleanString, submittedTooFast } from "@/lib/validate";
+import { normalizeTicketCode } from "@/lib/ticketCode";
 import { RegistrationError } from "@/lib/registration";
 import { addAuditEvent } from "@/lib/audit";
 
@@ -20,6 +21,8 @@ export async function POST(req: Request) {
   }
   if (body.website) return NextResponse.json({ ok: true });
 
+  if (submittedTooFast(body)) return fail("Please take a moment to check your details, then submit again.");
+
   const settings = await getSettings();
   const name = cleanString(body.name, 120);
   const roll = cleanString(body.roll, 30).replace(/\s+/g, "").toUpperCase();
@@ -27,10 +30,9 @@ export async function POST(req: Request) {
   const type = cleanString(body.type, 60);
   const title = cleanString(body.title, 200);
   const members = cleanString(body.members, 1000);
-  const ticketCode = cleanString(body.ticketCode, 40).replace(/\s+/g, "").toUpperCase();
-  if (!name || !roll || !dept || !type || !title || !ticketCode) return fail("Please complete every required field, including your private ticket number.");
+  const ticketCode = normalizeTicketCode(cleanString(body.ticketCode, 60));
+  if (!name || !roll || !dept || !type || !title || !ticketCode) return fail("Please complete every required field, including your ticket number (like FGC-7K4Q-9M2X).");
   if (!/^[A-Z0-9/-]{1,24}$/.test(roll)) return fail("Enter a valid college roll number.");
-  if (!/^FGC27-[A-F0-9]{32}$/.test(ticketCode)) return fail("Enter the ticket number shown in your registration receipt.");
   if (!settings.form.departments.includes(dept) || !settings.form.performanceTypes.includes(type)) return fail("Invalid department or performance type.");
 
   try {

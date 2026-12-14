@@ -4,7 +4,7 @@ import Countdown from "@/app/components/Countdown";
 import SectionHead from "@/app/components/SectionHead";
 import { getSettings } from "@/lib/settings";
 import { getStats } from "@/lib/data";
-import { fmtDate, money } from "@/lib/siteConfig";
+import { eventTarget, fmtDate, money } from "@/lib/siteConfig";
 
 export const revalidate = 60;
 
@@ -19,7 +19,8 @@ export default async function Home() {
   const s = await getSettings();
   const stats = await getStats(s.form.departments);
   const e = s.event;
-  const target = e.date ? `${e.date}T${/^\d{2}:\d{2}$/.test(e.countdownTime) ? e.countdownTime : "09:00"}:00+06:00` : null;
+  const bg = s.hero.bgImage || "/campus.jpg";
+  const target = eventTarget(e);
 
   const cards = [
     { icon: icons.date, title: "Date & Time", val: e.date ? fmtDate(e.date) : "", sub: e.time || "Time will be announced soon." },
@@ -31,9 +32,9 @@ export default async function Home() {
   return (
     <>
       <div className="hero">
-        {s.hero.bgImage && (
+        {bg && (
           <>
-            <div className="hero-bg" aria-hidden="true" style={{ backgroundImage: `url("${s.hero.bgImage.replace(/["\\\n]/g, "")}")`, opacity: Number(s.hero.bgOpacity) / 100 }} />
+            <div className="hero-bg" aria-hidden="true" style={{ backgroundImage: `url("${bg.replace(/["\\\n]/g, "")}")`, opacity: Number(s.hero.bgOpacity) / 100 }} />
             <div className="hero-shade" aria-hidden="true" />
           </>
         )}

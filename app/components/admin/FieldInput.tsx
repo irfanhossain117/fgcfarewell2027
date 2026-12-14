@@ -68,5 +68,17 @@ export default function FieldInput({ id, type = "text", value, onChange, options
       </div>
     );
   const htmlType = type === "date" || type === "number" || type === "tel" || type === "url" ? type : "text";
-  return <input id={id} type={htmlType} value={String(value ?? "")} placeholder={placeholder} required={required} onChange={(e) => onChange(e.target.value)} />;
+  return (
+    <input
+      id={id}
+      type={htmlType}
+      inputMode={type === "tel" ? "tel" : undefined}
+      autoComplete={type === "tel" ? "tel" : undefined}
+      maxLength={type === "tel" ? 18 : undefined}
+      value={String(value ?? "")}
+      placeholder={placeholder ?? (type === "tel" ? "01XXXXXXXXX or +8801XXXXXXXXX" : undefined)}
+      required={required}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
 }

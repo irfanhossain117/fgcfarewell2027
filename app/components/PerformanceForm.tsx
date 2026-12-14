@@ -1,17 +1,18 @@
 "use client";
 import { useState } from "react";
-import { Field, FormMsg, Honeypot, Select, postJson, type Msg } from "./FormBits";
+import { Field, FormMsg, Honeypot, Select, postJson, useFormTimer, type Msg } from "./FormBits";
 
 export default function PerformanceForm({ departments, types }: { departments: string[]; types: string[] }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
+  const elapsed = useFormTimer();
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     setBusy(true);
     setMsg(null);
-    const { json } = await postJson("/api/performances", Object.fromEntries(new FormData(form)));
+    const { json } = await postJson("/api/performances", { ...Object.fromEntries(new FormData(form)), _t: elapsed() });
     setBusy(false);
     if (json.ok) {
       form.reset();
@@ -26,7 +27,7 @@ export default function PerformanceForm({ departments, types }: { departments: s
         <Field id="pRoll" label="College Roll No." required><input id="pRoll" name="roll" required maxLength={30} inputMode="text" autoCapitalize="characters" placeholder="Roll number" /></Field>
         <Field id="pDept" label="Department" required><Select id="pDept" name="dept" required options={departments} placeholder="Select department" /></Field>
         <Field id="pType" label="Performance Type" required><Select id="pType" name="type" required options={types} placeholder="Select type" /></Field>
-        <Field id="pTicket" label="Private Registration Ticket" required hint="Use the FGC27 code from your registration receipt."><input id="pTicket" name="ticketCode" required maxLength={40} autoCapitalize="characters" spellCheck={false} placeholder="FGC27-32-CHARACTER-CODE" /></Field>
+        <Field id="pTicket" label="Private Registration Ticket" required hint="The short ticket number from your registration, like FGC-7K4Q-9M2X."><input id="pTicket" name="ticketCode" required maxLength={40} autoCapitalize="characters" spellCheck={false} placeholder="FGC-XXXX-XXXX" /></Field>
         <Field id="pTitle" label="Title / Description" required full><input id="pTitle" name="title" required maxLength={200} placeholder="e.g. Rabindra Sangeet — solo" /></Field>
         <Field id="pMembers" label="Group Members (if any)" full><textarea id="pMembers" name="members" maxLength={1000} placeholder="Names of other performers in your group" /></Field>
       </div>

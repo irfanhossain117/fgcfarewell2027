@@ -23,8 +23,8 @@ export const DEFAULT_SETTINGS = {
     ctaPrimary: "Register Now",
     ctaSecondary: "View Program",
     countdownLabel: "Countdown to Farewell Day",
-    bgImage: "",
-    bgOpacity: "38",
+    bgImage: "/campus.jpg",
+    bgOpacity: "55",
   },
   event: {
     date: "",
@@ -41,13 +41,16 @@ export const DEFAULT_SETTINGS = {
     registrationOpen: true,
     closedMessage: "Registration is currently closed. Please contact the organising committee.",
     departments: ["Science", "Arts", "Commerce"],
+    sections: ["A", "B", "C", "D"],
+    genders: ["Male", "Female"],
+    showTicketQr: true,
     shirtSizes: ["S", "M", "L", "XL", "XXL"],
     foods: ["Regular", "Vegetarian"],
     payMethods: ["bKash", "Nagad", "Cash"],
     performanceTypes: ["Song", "Recitation", "Dance", "Drama / Skit", "Comedy", "Instrumental", "Other"],
   },
   nav: {
-    links: ["Program|/program", "Register|/register", "Check Status|/status", "Performance|/performance", "Attendees|/attendees", "Gallery|/gallery"],
+    links: ["Program|/program", "Register|/register", "Check Status|/status", "Performance|/performance", "Attendees|/attendees", "Gallery|/gallery", "Albums|/albums"],
   },
   pages: {
     event: page("Event Details", "Everything you need to know", "Date, venue and fee will be published here as soon as the organising committee confirms them.", ""),
@@ -57,6 +60,7 @@ export const DEFAULT_SETTINGS = {
     status: page("Payment Status", "Check your registration status", "Enter your college roll number and the mobile number you registered with.", "Your registration and payment status will appear here."),
     performance: page("Cultural Program", "Perform on farewell day", "Song, recitation, dance, drama, comedy — sign up here if you want to perform. The cultural team will review and approve entries.", "Approved performances will appear here."),
     attendees: page("Attendee List", "Who is coming", "All registered students of the HSC Batch 2027 farewell. Use search and filters to find a name.", "Registered students will appear here. Be the first to register!"),
+    albums: page("Photo Albums", "Batch photo albums", "Farewell day and batch photos, kept on Google Drive. Open a photo to view it, or open the whole album in Google Drive to download.", "Photo albums will be added here by the organising committee."),
     gallery: page("Memories", "Photo gallery", "Batch memories and farewell day photos will be published here.", "Photos will be added here by the organising committee."),
   },
   footer: {
@@ -64,11 +68,9 @@ export const DEFAULT_SETTINGS = {
     copyright: "© HSC Batch 2027, Feni Government College — Farewell Organising Committee.",
   },
   theme: {
+    // The public site always uses the fixed Lal Iṭ (brick + crest blue) palette from globals.css.
     defaultMode: "light",
     showToggle: false,
-    navy: "#0F2A44",
-    accent: "#C9A227",
-    accentDark: "#C9A227",
   },
 };
 
@@ -95,6 +97,19 @@ function merge<T>(base: T, input: unknown): T {
   return base;
 }
 
+/** Normalize supported Bangladesh mobile formats used for bKash / Nagad. */
+export function normalizeBangladeshPaymentNumber(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const compact = value.trim().replace(/[\s()-]/g, "");
+  if (!compact) return "";
+  const local = compact.startsWith("+880")
+    ? `0${compact.slice(4)}`
+    : compact.startsWith("880")
+      ? `0${compact.slice(3)}`
+      : compact;
+  return /^01[3-9]\d{8}$/.test(local) ? local : null;
+}
+
 export function sanitizeSettings(input: unknown, base: Settings = DEFAULT_SETTINGS): Settings {
   // Merge against the current operational values, then restore every public
   // content/design field from defaults so it cannot be changed through the API.
@@ -102,6 +117,15 @@ export function sanitizeSettings(input: unknown, base: Settings = DEFAULT_SETTIN
   const clean = JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as Settings;
 
   clean.event = { ...DEFAULT_SETTINGS.event, ...merged.event };
+  clean.event.bkash = normalizeBangladeshPaymentNumber(merged.event.bkash) ?? "";
+  clean.event.nagad = normalizeBangladeshPaymentNumber(merged.event.nagad) ?? "";
+  // Lists the committee manages from the admin panel (one entry per line, no duplicates).
+  const list = (items: string[]) => [...new Set(items.map((x) => x.slice(0, 40)))];
+  const departments = list(merged.form.departments);
+  clean.form.departments = departments.length ? departments : DEFAULT_SETTINGS.form.departments;
+  clean.form.sections = list(merged.form.sections);
+  clean.form.genders = list(merged.form.genders);
+  clean.form.showTicketQr = merged.form.showTicketQr;
   clean.form.registrationOpen = merged.form.registrationOpen;
   clean.form.closedMessage = merged.form.closedMessage;
   return clean;
@@ -109,20 +133,30 @@ export function sanitizeSettings(input: unknown, base: Settings = DEFAULT_SETTIN
 
 /* ---------------- Admin → Event Settings form definition ---------------- */
 export type FieldType = "text" | "textarea" | "date" | "number" | "list" | "color" | "select" | "toggle" | "tel" | "url" | "image" | "media";
-export type SettingField = { group: string; path: string; label: string; type: FieldType; hint?: string; options?: string[]; full?: boolean };
+export type SettingField = { group: string; path: string; label: string; type: FieldType; hint?: string; placeholder?: string; options?: string[]; full?: boolean };
 
 const f = (group: string, path: string, label: string, type: FieldType = "text", extra: Partial<SettingField> = {}): SettingField => ({ group, path, label, type, ...extra });
 
 export const SETTING_FIELDS: SettingField[] = [
-  f("Event details & payment", "event.date", "Event date", "date"),
-  f("Event details & payment", "event.time", "Event time", "text", { hint: "e.g. 9:00 AM – 4:00 PM" }),
-  f("Event details & payment", "event.countdownTime", "Countdown start (Bangladesh time)", "text", { hint: "24-hour format, e.g. 09:00" }),
-  f("Event details & payment", "event.venue", "Venue", "text", { full: true }),
-  f("Event details & payment", "event.fee", "Registration fee (৳)", "number"),
-  f("Event details & payment", "event.deadline", "Registration deadline", "date", { hint: "Registration closes automatically after this date." }),
-  f("Event details & payment", "event.bkash", "bKash payment number", "tel"),
-  f("Event details & payment", "event.nagad", "Nagad payment number", "tel"),
-  f("Event details & payment", "event.help", "Committee contact / help note", "textarea", { full: true }),
+  f("Event details", "event.date", "Event date", "date"),
+  f("Event details", "event.time", "Event time", "text", { hint: "e.g. 9:00 AM – 4:00 PM" }),
+  f("Event details", "event.countdownTime", "Countdown start (Bangladesh time)", "text", { hint: "24-hour format, e.g. 09:00" }),
+  f("Event details", "event.venue", "Venue", "text", { full: true }),
+  f("Event details", "event.fee", "Registration fee (৳)", "number"),
+  f("Event details", "event.deadline", "Registration deadline", "date", { hint: "Registration closes automatically after this date." }),
+  f("Event details", "event.help", "Committee contact / help note", "textarea", { full: true }),
+  f("Payment numbers", "event.bkash", "bKash Personal number", "tel", {
+    hint: "Displayed on the public Register page. Enter 01XXXXXXXXX or +8801XXXXXXXXX.",
+    placeholder: "01XXXXXXXXX or +8801XXXXXXXXX",
+  }),
+  f("Payment numbers", "event.nagad", "Nagad Personal number", "tel", {
+    hint: "Displayed on the public Register page. Enter 01XXXXXXXXX or +8801XXXXXXXXX.",
+    placeholder: "01XXXXXXXXX or +8801XXXXXXXXX",
+  }),
+  f("Registration form options", "form.departments", "Departments", "list", { hint: "One per line, e.g. Science / Arts / Commerce. Renaming one does not change students who already registered." }),
+  f("Registration form options", "form.sections", "Sections", "list", { hint: "One per line, e.g. A, B, C. Leave empty to hide the Section box on the form." }),
+  f("Registration form options", "form.genders", "Gender options", "list", { hint: "One per line, e.g. Male, Female. Leave empty to hide this box on the form." }),
+  f("Ticket", "form.showTicketQr", "Show a QR code on tickets", "toggle", { hint: "Turn off if you only want students to show the short ticket number (FGC-XXXX-XXXX) at the gate." }),
   f("Registration control", "form.registrationOpen", "Accept new registrations", "toggle"),
   f("Registration control", "form.closedMessage", "Message shown when registration is closed", "textarea", { full: true }),
 ];
@@ -158,4 +192,9 @@ export function isRegistrationOpen(s: Settings): boolean {
   if (!s.event.deadline) return true;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
   return today <= s.event.deadline;
+}
+
+/** Farewell day as an ISO timestamp (Bangladesh time), or null when no date is set. */
+export function eventTarget(e: { date: string; countdownTime: string }): string | null {
+  return e.date ? `${e.date}T${/^\d{2}:\d{2}$/.test(e.countdownTime) ? e.countdownTime : "09:00"}:00+06:00` : null;
 }

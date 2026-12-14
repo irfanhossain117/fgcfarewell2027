@@ -9,9 +9,8 @@ const quickLinks = [
   { href: "/performance", label: "Performance" },
   { href: "/attendees", label: "Attendees" },
   { href: "/gallery", label: "Gallery" },
+  { href: "/albums", label: "Albums" },
 ];
-
-const FRAGRE_DE_RIVA_URL = "https://www.fragrederiva.shop/";
 
 export default function SiteFooter() {
   const year = new Date().getFullYear();
@@ -59,11 +58,7 @@ export default function SiteFooter() {
             All Rights Reserved.
           </p>
           <p>
-            Website and Design by <strong>Irfan Hossain</strong> (Cofounder of{" "}
-            <a href={FRAGRE_DE_RIVA_URL} target="_blank" rel="noopener noreferrer">
-              Fragré de Riva
-            </a>
-            )
+            Website and Design by <strong>Anonymous</strong>
           </p>
         </div>
       </div>

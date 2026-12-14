@@ -1,12 +1,15 @@
-import type { Metadata } from "next";
-import { Cormorant_Garamond, Hind_Siliguri } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Figtree, Fraunces, Hind_Siliguri } from "next/font/google";
 import "./globals.css";
 import { getSettings } from "@/lib/settings";
 
-// Display serif copied from Fragré de Riva (Cormorant Garamond) — the
-// premium look of the shop. Body stays Hind Siliguri (Bangla + Latin).
-const head = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], display: "swap", variable: "--font-head" });
-const body = Hind_Siliguri({ subsets: ["bengali", "latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-body" });
+// Fraunces: a soft, slightly old-fashioned serif that suits a 1922 college.
+// Figtree: clear body text. Hind Siliguri supplies the Bengali glyphs.
+const head = Fraunces({ subsets: ["latin"], display: "swap", variable: "--font-head" });
+const body = Figtree({ subsets: ["latin"], display: "swap", variable: "--font-body" });
+const bangla = Hind_Siliguri({ subsets: ["bengali"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-bangla" });
+
+export const viewport: Viewport = { themeColor: "#0A2E45", width: "device-width", initialScale: 1 };
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
@@ -19,14 +22,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { theme: t } = await getSettings();
-  // Fixed Farewell palette tokens. The admin panel retains its separate dark-mode option.
-  const css = `html:root{--navy:${t.navy};--blue:${t.accent}}html[data-theme="dark"]{--blue:${t.accentDark}}`;
-  // Runs before first paint → no white/dark flash.
+  // Runs before first paint → no flash. Public pages are always light; only /admin honours dark mode.
   const init = `(function(){try{var isAdmin=window.location.pathname.startsWith('/admin');var m=isAdmin?(localStorage.getItem('fgc-theme')||${JSON.stringify(t.defaultMode)}):'light';var d=isAdmin&&(m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches));document.documentElement.dataset.theme=d?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}})();`;
   return (
-    <html lang="en" className={`${head.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${head.variable} ${body.variable} ${bangla.variable}`} suppressHydrationWarning>
       <head>
-        <style dangerouslySetInnerHTML={{ __html: css }} />
         <script dangerouslySetInnerHTML={{ __html: init }} />
       </head>
       <body>{children}</body>
